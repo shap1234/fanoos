@@ -959,7 +959,20 @@ function resetDemoData() {
 }
 
 updateNetStatus();
- </script>
-  <script type="module" src="cloud.js"></script>
+ <script type="module">
+  import('./cloud.js')
+    .then(function () {
+      // اگر اتصال درست باشد، فرم ورود ابری نمایش داده می‌شود
+    })
+    .catch(function (err) {
+      document.body.innerHTML =
+        '<div style="font-family:Tahoma;padding:24px;direction:ltr">' +
+          '<h2 style="color:#d32f2f">خطای بارگذاری ابر</h2>' +
+          '<pre style="white-space:pre-wrap;background:#ffebee;padding:12px;border-radius:8px">' +
+            (err.message || err) +
+          '</pre>' +
+        '</div>';
+    });
+</script>
 </body>
 </html> 
