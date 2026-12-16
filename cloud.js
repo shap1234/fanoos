@@ -1,5 +1,4 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-
+iimport { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 const SUPABASE_URL = 'https://ztgcpqmdsymcijusgvkj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_RDfpwxqPJzjo0GOW_EOl5g_lGHhXPr3';
 
@@ -12,9 +11,7 @@ const STATE_KEY = 'fanoos_hyper_v1';
 function getQueue() {
   try {
     return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
-  } catch (e) {
-    return [];
-  }
+  } catch
 }
 
 function setQueue(queue) {
