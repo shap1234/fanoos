@@ -272,11 +272,11 @@ function createSeedState() {
   };
 }
 
-let state = loadState();
-let currentUser = null;
-let invFilter = 'all';
-let reportPeriod = 'today';
-let cart = [];
+var state = loadState();
+var currentUser = null;
+var invFilter = 'all';
+var reportPeriod = 'today';
+var cart = [];
 
 function loadState() {
   try {
@@ -960,5 +960,6 @@ function resetDemoData() {
 
 updateNetStatus();
  </script>
+  <script type="module" src="cloud.js"></script>
 </body>
 </html> 
