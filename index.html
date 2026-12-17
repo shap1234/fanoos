@@ -1635,4 +1635,151 @@ window.print=function(){
 };
 })();
 </script>
+<script src="https://unpkg.com/@zxing/browser@0.1.5/umd/zxing-browser.min.js"></script>
+<script>
+(function(){
+var SB='https://ztgcpqmdsymcijusgvkj.supabase.co';
+var KEY='sb_publishable_RDfpwxqPJzjo0GOW_EOl5g_lGHhXPr3';
+function H(j){var h={apikey:KEY};if(j)h['Content-Type']='application/json';return h}
+
+var BK='fn_bc_v3';
+function loadMap(){try{return JSON.parse(localStorage.getItem(BK)||'{}')}catch(e){return{}}}
+function saveMap(m){try{localStorage.setItem(BK,JSON.stringify(m))}catch(e){}}
+
+async function pullBarcodes(){
+  if(!navigator.onLine)return;
+  try{
+    var r=await fetch(SB+'/rest/v1/f_products?select=id,barcode&limit=5000',{headers:H()});
+    if(!r.ok)return;
+    var rows=await r.json(),m=loadMap();
+    rows.forEach(function(x){if(x.barcode){m[x.id]=String(x.barcode).trim()}});
+    saveMap(m);
+    S.products.forEach(function(p){if(m[p.id])p.barcode=m[p.id]});
+  }catch(e){}
+}
+pullBarcodes();setInterval(pullBarcodes,30000);
+
+function findByCode(code){
+  code=String(code||'').trim();
+  if(!code)return null;
+  var m=loadMap();
+  var p=S.products.find(function(x){return (x.barcode&&String(x.barcode).trim()===code)||m[x.id]===code||x.id===code||x.name===code});
+  return p||null;
+}
+
+window.bcAddToCart=function(code){
+  var p=findByCode(code);
+  if(!p){
+    if(confirm('کالایی با این کد پیدا نشد. می‌خواهی این کد را به یک کالا اختصاص بدهی؟')){
+      var sel=document.getElementById('bcProd');
+      if(sel){document.getElementById('bcAssign').value=code;sel.scrollIntoView({behavior:'smooth'})}
+    }
+    return;
+  }
+  if(typeof CT==='undefined'){alert('اول وارد صفحه فروش شو');return}
+  var e=CT.find(function(c){return c.id===p.id});
+  if(e)e.q++;else CT.push({id:p.id,n:p.name,q:1,p:p.sell});
+  if(typeof SW==='function'){SW('sale');setTimeout(function(){if(typeof refreshCart==='function')refreshCart()},100)}
+  toast('✅ «'+p.name+'» اضافه شد');
+};
+
+window.bcSaveCode=async function(){
+  var sel=document.getElementById('bcProd'),cd=document.getElementById('bcAssign');
+  if(!sel||!cd)return;
+  var pid=sel.value,code=cd.value.trim();
+  if(!pid){alert('کالا را انتخاب کن');return}
+  if(!code){alert('کد بارکد را بنویس');return}
+  var p=S.products.find(function(x){return x.id===pid});
+  if(!p){alert('کالا پیدا نشد');return}
+  p.barcode=code;
+  var m=loadMap();m[pid]=code;saveMap(m);
+  SD();
+  if(navigator.onLine){
+    try{
+      var r=await fetch(SB+'/rest/v1/f_products?id=eq.'+encodeURIComponent(pid),{
+        method:'PATCH',headers:H(true),body:JSON.stringify({barcode:code})
+      });
+      if(r.ok)toast('✅ بارکد «'+p.name+'» ذخیره شد');
+      else toast('💾 روی گوشی ذخیره شد (سرور: '+r.status+')');
+    }catch(e){toast('💾 روی گوشی ذخیره شد')}
+  }else toast('💾 روی گوشی ذخیره شد');
+  cd.value='';
+};
+
+var _reader=null;
+window.bcStopZXing=function(){
+  try{if(_reader&&_reader.reset)_reader.reset()}catch(e){}
+  _reader=null;
+  var v=document.getElementById('bcVideo');
+  if(v&&v.srcObject){v.srcObject.getTracks().forEach(function(t){t.stop()});v.srcObject=null}
+  var msg=document.getElementById('bcMsg');if(msg)msg.innerText='دوربین خاموش شد.';
+};
+
+window.bcStartZXing=async function(){
+  var msg=document.getElementById('bcMsg');
+  if(location.protocol!=='https:'&&location.hostname!=='localhost'){
+    msg.innerHTML='❌ دوربین فقط روی لینک HTTPS کار می‌کند. از وارد کردن دستی استفاده کن.';return;
+  }
+  if(!window.ZXingBrowser){msg.innerHTML='⏳ در حال بارگیری کتابخانه، چند ثانیه صبر کن و دوباره بزن.';return}
+  try{
+    _reader=new ZXingBrowser.BrowserMultiFormatReader();
+    msg.innerHTML='📷 دوربین روشن است، بارکد را جلویش بگیر...';
+    _reader.decodeFromVideoDevice(undefined,'bcVideo',function(result,err){
+      if(result){
+        var text=result.getText();
+        bcStopZXing();
+        var panel=document.getElementById('bcPanel');if(panel)panel.remove();
+        bcAddToCart(text);
+      }
+    });
+  }catch(e){msg.innerHTML='❌ خطا: '+e.message+' - احتمالاً اجازه دوربین نداده‌ای.'}
+};
+
+window.bcOpen=function(){
+  try{document.getElementById('sideDrawer').classList.remove('active');document.getElementById('sideOverlay').classList.remove('active')}catch(e){}
+  pullBarcodes();
+  var opts=S.products.map(function(p){
+    var m=loadMap(),cur=p.barcode||m[p.id]||'';
+    return '<option value="'+p.id+'">'+p.name+(cur?' [کد: '+cur+']':'')+'</option>';
+  }).join('');
+  var old=document.getElementById('bcPanel');if(old)old.remove();
+  var o=document.createElement('div');
+  o.id='bcPanel';
+  o.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:#f4f5f9;z-index:900;overflow:auto;padding:12px 12px 40px';
+  o.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="color:#311b69;font-size:16px">📦 اسکن بارکد</b><button onclick="bcStopZXing();document.getElementById(\'bcPanel\').remove()" style="border:none;background:#311b69;color:#fff;border-radius:10px;padding:6px 12px">بستن ✕</button></div>'+
+    '<div class="box"><h3>📷 اسکن با دوربین</h3>'+
+      '<video id="bcVideo" style="width:100%;height:240px;background:#222;border-radius:10px" playsinline autoplay muted></video>'+
+      '<div id="bcMsg" class="mt" style="margin-top:8px">روی «شروع» بزن تا دوربین روشن شود.</div>'+
+      '<div style="display:flex;gap:6px">'+
+        '<button class="btn bs" style="flex:1" onclick="bcStartZXing()">📷 شروع اسکن</button>'+
+        '<button class="btn bo" style="flex:1" onclick="bcStopZXing()">خاموش</button>'+
+      '</div>'+
+    '</div>'+
+    '<div class="box"><h3>⌨️ وارد کردن دستی کد</h3>'+
+      '<label>کد بارکد را بنویس یا پیست کن</label>'+
+      '<input id="bcCode" placeholder="مثلاً 6260100411256">'+
+      '<button class="btn bp" onclick="bcAddToCart(document.getElementById(\'bcCode\').value)">➕ افزودن به فاکتور</button>'+
+    '</div>'+
+    '<div class="box"><h3>🏷️ اختصاص بارکد به کالا</h3>'+
+      '<div class="mt" style="margin-bottom:8px">یک بار برای هر کالا، کد روی بسته‌اش را ثبت کن تا بعداً با اسکن سریع پیدا شود.</div>'+
+      '<label>کالا</label><select id="bcProd">'+opts+'</select>'+
+      '<label>کد بارکد</label><input id="bcAssign" placeholder="کد روی بسته">'+
+      '<button class="btn bs" onclick="bcSaveCode()">💾 ذخیره بارکد</button>'+
+    '</div>';
+  document.body.appendChild(o);
+};
+
+function addBtn(){
+  var d=document.getElementById('sideDrawer');
+  if(!d||document.getElementById('drawerScanBtnV3'))return;
+  var old1=document.getElementById('drawerScanBtn');if(old1)old1.remove();
+  var box=document.createElement('div');
+  box.id='drawerScanBtnV3';
+  box.style.cssText='display:flex;flex-direction:column;gap:8px;border-bottom:1px solid #eee;padding-bottom:10px';
+  box.innerHTML='<button class="btn bp" style="background:#00897b" onclick="bcOpen()">📦 اسکن بارکد / فروش سریع</button>';
+  d.insertBefore(box,d.children[1]||null);
+}
+addBtn();setTimeout(addBtn,1500);
+})();
+    </script>
 </body></html>
