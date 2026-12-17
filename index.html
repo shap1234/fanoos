@@ -1782,4 +1782,130 @@ function addBtn(){
 addBtn();setTimeout(addBtn,1500);
 })();
     </script>
+<script>
+(function(){
+var SB='https://ztgcpqmdsymcijusgvkj.supabase.co';
+var KEY='sb_publishable_RDfpwxqPJzjo0GOW_EOl5g_lGHhXPr3';
+function H(j){var h={apikey:KEY};if(j)h['Content-Type']='application/json';return h}
+var BK='fn_bc_v3';
+function loadMap(){try{return JSON.parse(localStorage.getItem(BK)||'{}')}catch(e){return{}}}
+function saveMap(m){try{localStorage.setItem(BK,JSON.stringify(m))}catch(e){}}
+
+function closeDrawer(){
+  try{
+    var d=document.getElementById('sideDrawer'),o=document.getElementById('sideOverlay');
+    if(d)d.classList.remove('active');
+    if(o)o.classList.remove('active');
+  }catch(e){}
+}
+
+// ===== ۱) جدا کردن حالت «فقط اسکن» از «مدیریت بارکدها» =====
+var _bcOpen=window.bcOpen;
+window.bcOpenScan=function(){
+  closeDrawer();
+  if(typeof _bcOpen!=='function'){alert('اول اسکنر لود شود');return}
+  _bcOpen();
+  setTimeout(function(){
+    var p=document.getElementById('bcPanel');if(!p)return;
+    var boxes=p.querySelectorAll('.box');
+    if(boxes.length>=3){
+      boxes[2].style.display='none'; // بخش «اختصاص بارکد» برای فروشنده‌ها مخفی
+    }
+  },80);
+};
+
+window.bcOpenManage=function(){
+  if(!U||(U.role!=='owner'&&U.role!=='buyer')){
+    alert('این بخش فقط برای مالک و مسئول خرید است');return;
+  }
+  closeDrawer();
+  if(typeof _bcOpen!=='function'){alert('اول اسکنر لود شود');return}
+  _bcOpen();
+  setTimeout(function(){
+    var p=document.getElementById('bcPanel');if(!p)return;
+    var title=p.querySelector('b');if(title)title.textContent='🏷️ مدیریت بارکدها';
+    var boxes=p.querySelectorAll('.box');
+    if(boxes.length>=3){
+      boxes[0].style.display='none'; // اسکن دوربین مخفی
+      boxes[1].style.display='none'; // وارد کردن دستی مخفی
+      boxes[2].scrollIntoView({behavior:'smooth'});
+    }
+  },80);
+};
+
+// ===== ۲) دکمه‌ها را در منو تنظیم کن بر اساس نقش کاربر =====
+function fixDrawer(){
+  var d=document.getElementById('sideDrawer');if(!d)return;
+  // دکمه قدیمی را حذف کن
+  var old=document.getElementById('drawerScanBtnV3');if(old)old.remove();
+  var old2=document.getElementById('drawerScanBtnV4');if(old2)old2.remove();
+  if(!U)return;
+  var box=document.createElement('div');
+  box.id='drawerScanBtnV4';
+  box.style.cssText='display:flex;flex-direction:column;gap:8px;border-bottom:1px solid #eee;padding-bottom:10px';
+  var html='<button class="btn bp" style="background:#00897b" onclick="bcOpenScan()">📷 اسکن بارکد برای فروش</button>';
+  if(U.role==='owner'||U.role==='buyer'){
+    html+='<button class="btn bp" style="background:#5d4037" onclick="bcOpenManage()">🏷️ مدیریت بارکد کالاها</button>';
+  }
+  box.innerHTML=html;
+  d.insertBefore(box,d.children[1]||null);
+}
+fixDrawer();
+var _oldLogin=window.doLogin;
+window.doLogin=function(){_oldLogin();setTimeout(fixDrawer,150)};
+
+// ===== ۳) دکمه اسکن کوچک داخل تب فروش =====
+function addScanInSale(){
+  var sale=document.getElementById('tab-sale')||document.querySelector('#mainArea');if(!sale)return;
+  var saleHead=null;
+  var boxes=document.querySelectorAll('#mainArea .box');
+  for(var i=0;i<boxes.length;i++){
+    var h=boxes[i].querySelector('h3');
+    if(h&&h.textContent.indexOf('ثبت فروش')>=0){saleHead=boxes[i];break}
+  }
+  if(!saleHead)return;
+  if(saleHead.querySelector('.scanInSaleBtn'))return;
+  var btn=document.createElement('button');
+  btn.className='btn scanInSaleBtn';
+  btn.style.cssText='background:#00897b;color:#fff;margin-bottom:8px';
+  btn.innerHTML='📷 اسکن بارکد (فروش سریع)';
+  btn.onclick=function(){bcOpenScan()};
+  saleHead.insertBefore(btn,saleHead.children[1]||null);
+}
+var _oldSW=window.SW;
+window.SW=function(id){
+  _oldSW(id);
+  if(id==='sale')setTimeout(addScanInSale,0);
+};
+
+// ===== ۴) ذخیره بارکد با همگام‌سازی سریع‌تر =====
+var _oldSave=window.bcSaveCode;
+window.bcSaveCode=async function(){
+  await _oldSave();
+  if(typeof apull==='function')setTimeout(function(){apull(true)},800);
+};
+
+// ===== ۵) دریافت دوره‌ای بارکدها از سرور و اعمال روی کالاها =====
+async function pullBarcodes(){
+  if(!navigator.onLine)return;
+  try{
+    var r=await fetch(SB+'/rest/v1/f_products?select=id,barcode&limit=5000',{headers:H()});
+    if(!r.ok)return;
+    var rows=await r.json(),m=loadMap(),ch=false;
+    rows.forEach(function(x){
+      if(x.barcode){
+        var c=String(x.barcode).trim();
+        if(m[x.id]!==c){m[x.id]=c;ch=true}
+        var p=S.products.find(function(p){return p.id===x.id});
+        if(p&&p.barcode!==c){p.barcode=c;ch=true}
+      }
+    });
+    if(ch){saveMap(m);SD()}
+  }catch(e){}
+}
+pullBarcodes();
+setInterval(pullBarcodes,20000);
+window.addEventListener('online',pullBarcodes);
+})();
+</script>
 </body></html>
