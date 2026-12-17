@@ -403,4 +403,88 @@ SW=function(id){_swFB(id);if(!_fbBusy&&(id==='buy'||id==='dash'))setTimeout(func
 setInterval(function(){if(U)fixBuys(true)},30000);
 setTimeout(function(){if(U)fixBuys(true)},3000);
 </script>
-</body></html>
+<script>
+(function(){
+var SB='https://ztgcpqmdsymcijusgvkj.supabase.co';
+var KEY='sb_publishable_RDfpwxqPJzjo0GOW_EOl5g_lGHhXPr3';
+function H(p){var h={apikey:KEY,'Content-Type':'application/json'};if(p)h.Prefer=p;return h}
+function setSt(t,c){var b=document.getElementById('cloudBtn');if(b){b.textContent=t;b.style.background=c}}
+async function rq(m,tb,q,body,p){
+  var r=await fetch(SB+'/rest/v1/'+tb+(q||''),{method:m,headers:H(p),body:body?JSON.stringify(body):undefined});
+  var t=await r.text();
+  if(!r.ok)throw new Error(tb+' کد '+r.status+': '+t.slice(0,160));
+  return t?JSON.parse(t):[];
+}
+function mP(p){return{id:p.id,name:p.name,cat:p.cat||'عمومی',stock:Number(p.stock)||0,min:Number(p.min)||5,buy:Number(p.buy)||0,sell:Number(p.sell)||0}}
+function mS(s){return{id:s.id,seller_id:s.sellerId,seller_name:s.sn,total:Number(s.total)||0,items:s.items||[],created_at:s.date}}
+function mB(q){return{id:q.id,buyer_name:q.bn,product_id:q.pid,product_name:q.pn,qty:Number(q.qty)||0,buy_price:Number(q.buy)||0,note:q.note||'',created_at:q.date}}
+function ids(rows){var m={};rows.forEach(function(r){m[r.id]=1});return m}
+async function push(tb,rows){if(rows.length)await rq('POST',tb,'?on_conflict=id',rows,'resolution=merge-duplicates,return=minimal')}
+
+async function syncNow(silent){
+  if(!navigator.onLine){setSt('☁️ آفلاین','#ff9800');if(!silent)alert('اینترنت وصل نیست');return false}
+  setSt('⏳','#795548');
+  try{
+    var ep=ids(await rq('GET','f_products','?select=id&limit=5000'));
+    var es=ids(await rq('GET','f_sales','?select=id&limit=5000'));
+    var eb=ids(await rq('GET','f_purchases','?select=id&limit=5000'));
+    // آپلود: کالای جدید، فروش‌ها و ورودی‌هایی که روی سرور نیستند
+    await push('f_products',S.products.filter(function(p){return !ep[p.id]}).map(mP));
+    await push('f_sales',S.sales.filter(function(s){return !es[s.id]}).map(mS));
+    await push('f_purchases',S.purchases.filter(function(q){return !eb[q.id]}).map(mB));
+    // دانلود از سرور
+    var rp=await rq('GET','f_products','?select=*&limit=5000');
+    var rs=await rq('GET','f_sales','?select=*&limit=5000');
+    var rb=await rq('GET','f_purchases','?select=*&limit=5000');
+    var ru=await rq('GET','f_users','?select=*&limit=500');
+    ru.forEach(function(r){var u=S.users.find(function(x){return x.id===r.id});if(u){u.pin=r.pin;u.name=r.name;u.role=r.role}});
+    rp.forEach(function(r){
+      var p=S.products.find(function(x){return x.id===r.id});
+      if(p){p.name=r.name;p.cat=r.cat||p.cat;p.min=Number(r.min)||p.min;p.buy=Number(r.buy)||0;p.sell=Number(r.sell)||p.sell}
+      else S.products.push({id:r.id,name:r.name,cat:r.cat||'عمومی',stock:Number(r.stock)||0,min:Number(r.min)||5,buy:Number(r.buy)||0,sell:Number(r.sell)||0});
+    });
+    rs.forEach(function(r){
+      if(!S.sales.find(function(x){return x.id===r.id})){
+        var it=r.items;if(typeof it==='string'){try{it=JSON.parse(it)}catch(e){it=[]}}
+        S.sales.push({id:r.id,sellerId:r.seller_id,sn:r.seller_name,date:r.created_at,items:it||[],total:Number(r.total)||0});
+      }
+    });
+    rb.forEach(function(r){
+      if(!S.purchases.find(function(x){return x.id===r.id}))
+        S.purchases.push({id:r.id,bn:r.buyer_name,date:r.created_at,pid:r.product_id,pn:r.product_name,qty:Number(r.qty)||0,buy:Number(r.buy_price)||0,note:r.note||''});
+    });
+    SD();
+    var cur=document.querySelector('.nav button.on');
+    if(cur&&U)SW(cur.dataset.tab);
+    setSt('☁️ ✓','#2e7d32');
+    if(!silent)toast('✅ همگام شد: '+S.sales.length+' فروش، '+S.purchases.length+' ورودی');
+    return true;
+  }catch(e){
+    setSt('❌','#d32f2f');
+    if(!silent)alert('خطا در همگام‌سازی:\n'+e.message);
+    return false;
+  }
+}
+
+// جایگزین توابع قدیمی ابری
+window.akGet=function(){return KEY};
+window.apull=function(s){return syncNow(s)};
+window.fixBuys=function(s){return syncNow(s)};
+window.au=async function(t,d){try{await rq('POST',t,'?on_conflict=id',[d],'resolution=merge-duplicates,return=minimal');return true}catch(e){return false}};
+
+// دکمه ابر داخل نوار بالا (فقط یکی)
+var hdr=document.querySelector('.hdr')||document.querySelector('.ah');
+if(hdr&&!document.getElementById('cloudBtn')){
+  var b=document.createElement('button');
+  b.id='cloudBtn';b.textContent='☁️';
+  b.style.cssText='border:none;color:#fff;border-radius:10px;padding:6px 10px;font-size:13px;font-weight:bold;background:#9e9e9e;margin-left:6px;cursor:pointer';
+  b.onclick=function(){syncNow(false)};
+  var out=hdr.querySelector('.out');
+  if(out)hdr.insertBefore(b,out);else hdr.appendChild(b);
+}
+
+// همگام‌سازی خودکار
+setInterval(function(){if(U)syncNow(true)},20000);
+setTimeout(function(){if(U)syncNow(true)},2000);
+})();
+  </script></body></html>
