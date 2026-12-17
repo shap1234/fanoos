@@ -630,4 +630,122 @@ document.addEventListener('input',function(e){
 },true);
 })();
 </script>
+<script>
+(function(){
+var SB='https://ztgcpqmdsymcijusgvkj.supabase.co';
+var KEY='sb_publishable_RDfpwxqPJzjo0GOW_EOl5g_lGHhXPr3';
+var MAP={'۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9','٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9','٫':'.','٬':''};
+function toEn(s){return String(s==null?'':s).replace(/[۰-۹٠-٩٫٬]/g,function(c){return MAP[c]!==undefined?MAP[c]:c})}
+window.fnEn=toEn;
+
+function getSeen(){try{return JSON.parse(localStorage.getItem('fn_seen')||'[]')}catch(e){return[]}}
+function setSeen(a){localStorage.setItem('fn_seen',JSON.stringify(a))}
+async function srvIds(){
+  var r=await fetch(SB+'/rest/v1/f_products?select=id&limit=5000',{headers:{apikey:KEY}});
+  if(!r.ok)throw new Error('status '+r.status);
+  var rows=await r.json(),m={};rows.forEach(function(x){m[x.id]=1});return m;
+}
+function closeModal(){var m=document.getElementById('pmodal');if(m)m.remove()}
+function refresh(){
+  if(document.getElementById('pmodal'))return;
+  var cur=document.querySelector('.nav button.on');
+  if(cur&&U)SW(cur.dataset.tab);
+}
+
+// قبل از همگام‌سازی: کالاهایی که قبلاً روی سرور بودند و الان نیستند (حذف شده‌اند) را محلی پاک کن
+async function prep(){
+  try{
+    if(!navigator.onLine)return;
+    var ids=await srvIds(),seen=getSeen(),n=S.products.length;
+    S.products=S.products.filter(function(p){return !(seen.indexOf(p.id)>=0&&!ids[p.id])});
+    if(S.products.length!==n){SD();refresh()}
+  }catch(e){}
+}
+// بعد از همگام‌سازی: کالاهایی که روی سرور هستند را به لیست «دیده‌شده» اضافه کن
+async function post(){
+  try{
+    if(!navigator.onLine)return;
+    var ids=await srvIds(),seen=getSeen(),ch=false;
+    S.products.forEach(function(p){if(ids[p.id]&&seen.indexOf(p.id)<0){seen.push(p.id);ch=true}});
+    if(ch)setSeen(seen);
+  }catch(e){}
+}
+function wrap(name){
+  var orig=window[name];
+  if(typeof orig!=='function')return;
+  window[name]=async function(s){await prep();var r=await orig(s);await post();return r};
+}
+wrap('apull');wrap('syncNow');wrap('fixBuys');
+var cb=document.getElementById('cloudBtn');
+if(cb)cb.onclick=function(){window.apull(false)};
+setInterval(function(){if(U)window.apull(true)},20000);
+
+// پنجره ویرایش جدید (با عدد فارسی و دکمه حذف)
+window.closeEdit=closeModal;
+window.openEdit=function(id){
+  var p=S.products.find(function(x){return x.id===id});
+  if(!p)return;
+  closeModal();
+  var o=document.createElement('div');
+  o.id='pmodal';
+  o.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:500;display:flex;align-items:center;justify-content:center;padding:14px';
+  var f=function(lbl,key,val,num){
+    var v=String(val==null?'':val).replace(/"/g,'&quot;');
+    return '<label>'+lbl+'</label><input id="em_'+key+'" value="'+v+'"'+(num?' inputmode="numeric" oninput="this.value=window.fnEn(this.value)"':'')+'>';
+  };
+  o.innerHTML='<div style="background:#fff;border-radius:16px;padding:16px;width:100%;max-width:400px;max-height:90vh;overflow:auto">'+
+    '<b style="color:#311b69;font-size:15px">✏️ ویرایش کالا</b><div style="margin-top:10px">'+
+    f('نام کالا','name',p.name,false)+
+    f('دسته‌بندی','cat',p.cat,false)+
+    '<div class="dgr"><div>'+f('موجودی','stock',p.stock,true)+'</div><div>'+f('حداقل هشدار','min',p.min,true)+'</div></div>'+
+    '<div class="dgr"><div>'+f('قیمت خرید','buy',p.buy,true)+'</div><div>'+f('قیمت فروش','sell',p.sell,true)+'</div></div>'+
+    '<button class="btn bs" onclick="window.saveEdit(\''+id+'\')">💾 ذخیره</button>'+
+    '<button class="btn br" onclick="window.delProd(\''+id+'\')">🗑️ حذف این کالا</button>'+
+    '<button class="btn bo" onclick="window.closeEdit()">انصراف</button>'+
+    '</div></div>';
+  document.body.appendChild(o);
+};
+window.editP=window.openEdit;
+
+window.saveEdit=async function(id){
+  var p=S.products.find(function(x){return x.id===id});
+  if(!p)return;
+  var g=function(k){var el=document.getElementById('em_'+k);return el?el.value:''};
+  var name=g('name').trim();
+  if(!name){alert('نام کالا خالی است');return}
+  var num=function(k){var v=toEn(g(k)).trim();if(v===''||isNaN(Number(v)))return NaN;return Number(v)};
+  var stock=num('stock'),min=num('min'),buy=num('buy'),sell=num('sell');
+  if(isNaN(stock)||isNaN(min)||isNaN(buy)||isNaN(sell)){alert('عدد نامعتبر است');return}
+  if(sell<=0){alert('قیمت فروش را وارد کن');return}
+  p.name=name;p.cat=g('cat').trim()||'عمومی';p.stock=stock;p.min=min;p.buy=buy;p.sell=sell;
+  SD();
+  var synced=false;
+  if(navigator.onLine){
+    try{
+      var r=await fetch(SB+'/rest/v1/f_products?on_conflict=id',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify([{id:p.id,name:p.name,cat:p.cat,stock:p.stock,min:p.min,buy:p.buy,sell:p.sell}])});
+      synced=r.ok;
+      if(!r.ok)alert('روی سرور ذخیره نشد: '+r.status);
+    }catch(e){}
+  }
+  closeModal();refresh();
+  toast(synced?'✅ ذخیره و همگام شد':'💾 روی این گوشی ذخیره شد');
+};
+
+window.delProd=async function(id){
+  var p=S.products.find(function(x){return x.id===id});
+  if(!p)return;
+  if(!confirm('«'+p.name+'» حذف شود؟'))return;
+  if(!navigator.onLine){alert('برای حذف باید اینترنت وصل باشد');return}
+  try{
+    var r=await fetch(SB+'/rest/v1/f_products?id=eq.'+encodeURIComponent(id),{method:'DELETE',headers:{apikey:KEY,Prefer:'return=minimal'}});
+    if(!r.ok){alert('حذف نشد: '+r.status+' '+(await r.text()).slice(0,100));return}
+  }catch(e){alert('خطا: '+e.message);return}
+  S.products=S.products.filter(function(x){return x.id!==id});
+  SD();
+  setSeen(getSeen().filter(function(x){return x!==id}));
+  closeModal();refresh();
+  toast('🗑️ کالا حذف شد');
+};
+})();
+</script>
 </body></html>
