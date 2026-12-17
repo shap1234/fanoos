@@ -1,1 +1,177 @@
-
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#311b69" />
+  <title>هایپر مارکت فانوس</title>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{--primary:#311b69;--primary-light:#512da8;--accent:#e91e63;--bg:#f4f5f9;--card:#fff;--text:#1f2430;--muted:#6c7280;--danger:#d32f2f;--danger-bg:#ffebee;--success:#2e7d32;--success-bg:#e8f5e9;--info:#1565c0;--info-bg:#e3f2fd;--border:#e5e7eb}
+    *{box-sizing:border-box;font-family:'Vazirmatn',Tahoma,sans-serif;-webkit-tap-highlight-color:transparent}
+    body{margin:0;background:var(--bg);color:var(--text);padding-bottom:78px}
+    .hidden{display:none!important}
+    .login-wrap{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:20px;background:linear-gradient(160deg,var(--primary),var(--primary-light))}
+    .login-box{background:#fff;border-radius:20px;padding:24px 20px;box-shadow:0 12px 30px rgba(0,0,0,.2);max-width:420px;width:100%;margin:0 auto}
+    .logo-circle{width:68px;height:68px;border-radius:18px;background:#ede7f6;color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:32px;margin:0 auto 12px}
+    .login-box h1{margin:0;text-align:center;font-size:21px;color:var(--primary)}
+    .login-box p{margin:6px 0 20px;text-align:center;font-size:13px;color:var(--muted)}
+    .app-header{background:var(--primary);color:#fff;padding:12px 16px;position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+    .header-title{font-weight:800;font-size:16px}.header-sub{font-size:11px;opacity:.85;margin-top:2px}
+    .status-pill{font-size:11px;padding:4px 9px;border-radius:99px;font-weight:700;display:inline-flex;align-items:center;gap:5px}
+    .status-online{background:rgba(76,175,80,.25);color:#b9f6ca}.status-offline{background:rgba(244,67,54,.35);color:#ffcdd2}
+    .btn-logout{background:rgba(255,255,255,.16);color:#fff;border:none;border-radius:10px;padding:6px 10px;font-size:12px;cursor:pointer}
+    .container{max-width:520px;margin:0 auto;padding:14px}
+    .card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px;border:1px solid var(--border);box-shadow:0 2px 6px rgba(0,0,0,.03)}
+    .card-title{font-size:15px;font-weight:800;margin:0 0 12px;color:var(--primary);display:flex;justify-content:space-between;align-items:center}
+    .stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+    .stat-card{background:#fff;border-radius:14px;padding:12px;border:1px solid var(--border);position:relative;overflow:hidden}
+    .stat-card.purple{background:linear-gradient(135deg,#311b69,#5e35b1);color:#fff;border:none}
+    .stat-card.alert{background:var(--danger-bg);border-color:#ffcdd2;color:var(--danger)}
+    .stat-label{font-size:12px;opacity:.85}.stat-value{font-size:17px;font-weight:800;margin-top:6px}.stat-unit{font-size:11px;font-weight:400}
+    label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:#374151}
+    input,select{width:100%;padding:11px 12px;border:1.5px solid var(--border);border-radius:12px;font-size:14px;margin-bottom:12px;background:#fff;outline:none}
+    input:focus,select:focus{border-color:var(--primary-light)}
+    .btn{width:100%;padding:12px;border:none;border-radius:12px;font-size:14px;font-weight:700;cursor:pointer;transition:.15s}
+    .btn-primary{background:var(--primary);color:#fff}.btn-accent{background:var(--accent);color:#fff}
+    .btn-success{background:var(--success);color:#fff}.btn-outline{background:#fff;color:var(--primary);border:1.5px solid var(--primary)}
+    .btn-sm{width:auto;padding:6px 12px;font-size:12px;border-radius:9px}
+    .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:8px}
+    .chip{padding:6px 12px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid var(--border);background:#fff;color:var(--muted);white-space:nowrap;cursor:pointer}
+    .chip.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+    .item-row{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid #f0f1f5;gap:10px}
+    .item-row:last-child{border-bottom:none;padding-bottom:0}
+    .item-name{font-weight:700;font-size:14px}.item-meta{font-size:12px;color:var(--muted);margin-top:3px}
+    .badge{display:inline-block;padding:3px 9px;border-radius:8px;font-size:11px;font-weight:700}
+    .badge-low{background:var(--danger-bg);color:var(--danger)}.badge-ok{background:var(--success-bg);color:var(--success)}.badge-high{background:var(--info-bg);color:var(--info)}
+    .cart-item{display:flex;justify-content:space-between;align-items:center;background:#f8f7fc;padding:9px 11px;border-radius:10px;margin-bottom:8px;font-size:13px}
+    .qty-ctrl{display:flex;align-items:center;gap:6px}.qty-btn{width:28px;height:28px;border-radius:8px;border:1px solid var(--border);background:#fff;font-weight:800;cursor:pointer}
+    .bottom-nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--border);display:flex;justify-content:space-around;padding:8px 4px;z-index:30;box-shadow:0 -2px 10px rgba(0,0,0,.05)}
+    .nav-btn{background:none;border:none;color:var(--muted);font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;flex:1}
+    .nav-btn span.ico{font-size:19px}.nav-btn.active{color:var(--primary);font-weight:800}
+    .toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:12px;font-size:13px;z-index:100;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+    .sync-banner{background:#fff8e1;color:#8d6e00;border:1px solid #ffe082;padding:8px 12px;border-radius:12px;font-size:12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+    .bar-bg{height:7px;background:#eee;border-radius:99px;margin-top:5px;overflow:hidden}.bar-fill{height:100%;background:var(--primary-light);border-radius:99px}
+    .hint-box{background:#f3e5f5;border-radius:12px;padding:10px;font-size:12px;color:#4a148c;margin-top:14px;line-height:1.8}
+      </style>
+      </head>
+<body>
+<div id="toast" class="toast hidden"></div>
+<div id="loginScreen" class="login-wrap">
+  <div class="login-box">
+    <div class="logo-circle">🏮</div>
+    <h1>هایپر مارکت فانوس</h1>
+    <p>سامانه هوشمند مدیریت فروشگاه، انبار و فروشنده‌ها</p>
+    <label>انتخاب کاربر</label>
+    <select id="loginUser"></select>
+    <label>رمز ورود</label>
+    <input type="password" id="loginPin" inputmode="numeric" placeholder="مثلاً 1111" />
+    <button class="btn btn-primary" onclick="doLogin()">ورود به برنامه</button>
+    <div class="hint-box"><strong>رمزهای تست:</strong><br>مالک: <b>1111</b> | خریدار: <b>2222</b><br>فروشنده ۱ تا ۵: <b>1001</b> تا <b>1005</b></div>
+  </div>
+</div>
+<div id="appShell" class="hidden">
+  <header class="app-header">
+    <div><div class="header-title">🏮 هایپر مارکت فانوس</div><div class="header-sub" id="headerUserInfo"></div></div>
+    <div style="display:flex;align-items:center;gap:8px"><span id="netStatus" class="status-pill status-online">● آنلاین</span><button class="btn-logout" onclick="doLogout()">خروج</button></div>
+  </header>
+  <main class="container">
+    <div id="pendingBanner" class="sync-banner hidden"><span id="pendingText"></span><button class="btn btn-primary btn-sm" onclick="simulateSync()">همگام‌سازی</button></div>
+    <section id="tab-dashboard" class="tab-sec hidden">
+      <div class="stats-grid">
+        <div class="stat-card purple"><div class="stat-label">فروش امروز</div><div class="stat-value" id="statToday">۰</div><div class="stat-unit">تومان</div></div>
+        <div class="stat-card"><div class="stat-label">فروش این ماه</div><div class="stat-value" id="statMonth">۰</div><div class="stat-unit">تومان</div></div>
+        <div class="stat-card"><div class="stat-label">فروش امسال</div><div class="stat-value" id="statYear">۰</div><div class="stat-unit">تومان</div></div>
+        <div class="stat-card alert" onclick="openInventoryLow()"><div class="stat-label">کالاهای کم‌موجود ⚠️</div><div class="stat-value" id="statLowCount">۰</div><div class="stat-unit">قلم (لمس برای مشاهده)</div></div>
+      </div>
+      <div class="card"><div class="card-title"><span>👥 عملکرد فروشنده‌ها</span><span style="font-size:11px;color:var(--muted)" id="todayDateLbl"></span></div><div id="sellersPerfList"></div></div>
+      <div class="card"><div class="card-title"><span>📦 آخرین ورودی‌های جدید</span></div><div id="recentPurchasesList"></div></div>
+    </section>
+    <section id="tab-inventory" class="tab-sec hidden">
+      <div class="card">
+        <div class="card-title"><span>📋 موجودی اجناس</span><button id="btnShowAddProduct" class="btn btn-primary btn-sm hidden" onclick="toggleAddProductForm()">+ کالای جدید</button></div>
+        <div id="addProductForm" class="hidden" style="background:#f8f7fc;padding:12px;border-radius:12px;margin-bottom:12px">
+          <label>نام کالا</label><input id="pName" placeholder="مثلاً پنیر سفید صباح" />
+          <label>دسته‌بندی</label><input id="pCat" placeholder="لبنیات / خواربار / شوینده" />
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label>موجودی</label><input id="pStock" type="number" value="20" /></div><div><label>حداقل هشدار</label><input id="pMin" type="number" value="10" /></div></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label>قیمت خرید</label><input id="pBuy" type="number" /></div><div><label>قیمت فروش</label><input id="pSell" type="number" /></div></div>
+          <button class="btn btn-success" onclick="addNewProduct()">ذخیره کالا</button>
+        </div>
+        <input id="invSearch" placeholder="🔍 جستجوی کالا..." oninput="renderInventory()" />
+        <div class="chips"><button class="chip active" data-f="all" onclick="setInvFilter('all',this)">همه</button><button class="chip" data-f="low" onclick="setInvFilter('low',this)">🔴 کم شده</button><button class="chip" data-f="high" onclick="setInvFilter('high',this)">🔵 موجودی زیاد</button></div>
+        <div id="inventoryList"></div>
+      </div>
+    </section>
+    <section id="tab-sale" class="tab-sec hidden">
+      <div class="card"><div class="card-title"><span>🛒 ثبت فروش جدید</span></div>
+        <label>انتخاب کالا</label><select id="saleProductSelect"></select>
+        <label>تعداد</label><input id="saleQty" type="number" value="1" min="1" />
+        <button class="btn btn-outline" onclick="addToCart()">+ افزودن به فاکتور</button>
+      </div>
+      <div class="card"><div class="card-title"><span>🧾 اقلام فاکتور</span><span id="cartTotalLbl" style="color:var(--accent)">۰ تومان</span></div>
+        <div id="cartList"></div>
+        <button class="btn btn-accent" style="margin-top:8px" onclick="submitSale()">ثبت نهایی فروش</button>
+      </div>
+      <div class="card"><div class="card-title"><span>🕒 آخرین فروش‌های من</span></div><div id="mySalesList"></div></div>
+    </section>
+    <section id="tab-purchase" class="tab-sec hidden">
+      <div class="card"><div class="card-title"><span>📥 ثبت ورودی جدید</span></div>
+        <label>انتخاب کالا</label><select id="buyProductSelect"></select>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label>تعداد</label><input id="buyQty" type="number" value="10" /></div><div><label>قیمت خرید</label><input id="buyPrice" type="number" /></div></div>
+        <label>توضیحات</label><input id="buyNote" placeholder="نام تامین‌کننده" />
+        <button class="btn btn-success" onclick="submitPurchase()">ثبت ورودی</button>
+      </div>
+      <div class="card"><div class="card-title"><span>📜 تاریخچه ورودی‌ها</span></div><div id="purchaseHistoryList"></div></div>
+    </section>
+    <section id="tab-reports" class="tab-sec hidden">
+      <div class="card"><div class="card-title"><span>📊 گزارش فروش</span></div>
+        <div class="chips"><button class="chip active" onclick="setReportPeriod('today',this)">امروز</button><button class="chip" onclick="setReportPeriod('month',this)">این ماه</button><button class="chip" onclick="setReportPeriod('year',this)">امسال</button><button class="chip" onclick="setReportPeriod('all',this)">کل</button></div>
+        <label>فیلتر فروشنده</label><select id="reportSellerFilter" onchange="renderReports()"></select>
+        <div style="background:#f3e5f5;padding:12px;border-radius:12px;display:flex;justify-content:space-between;font-weight:800;color:var(--primary);margin-bottom:10px"><span>جمع فروش:</span><span id="reportTotalSum">۰ تومان</span></div>
+        <div id="reportSalesList"></div>
+      </div>
+      <div class="card"><div class="card-title"><span>⚙️ تنظیمات</span></div><button class="btn btn-outline" onclick="resetDemoData()">بازگردانی اطلاعات نمونه</button></div>
+    </section>
+  </main>
+  <nav id="bottomNav" class="bottom-nav"></nav>
+</div>
+<script>
+const K='fanoos_v1';
+const USERS=[{id:'u_owner',name:'مالک (مدیر)',role:'owner',pin:'1111'},{id:'u_buyer',name:'مسئول خرید',role:'buyer',pin:'2222'},{id:'u_s1',name:'فروشنده ۱ (علی)',role:'seller',pin:'1001'},{id:'u_s2',name:'فروشنده ۲ (رضا)',role:'seller',pin:'1002'},{id:'u_s3',name:'فروشنده ۳ (مریم)',role:'seller',pin:'1003'},{id:'u_s4',name:'فروشنده ۴ (سارا)',role:'seller',pin:'1004'},{id:'u_s5',name:'فروشنده ۵ (امیر)',role:'seller',pin:'1005'}];
+const PRODUCTS=[{id:'p1',name:'رب گوجه چین‌چین ۸۰۰ گرمی',cat:'خواربار',stock:8,min:15,buy:52000,sell:65000},{id:'p2',name:'روغن مایع لادن ۱ لیتری',cat:'خواربار',stock:45,min:15,buy:68000,sell:79000},{id:'p3',name:'برنج هاشمی ۱۰ کیلویی',cat:'خواربار',stock:4,min:10,buy:920000,sell:1050000},{id:'p4',name:'شیر پرچرب کاله ۱ لیتری',cat:'لبنیات',stock:30,min:12,buy:32000,sell:40000},{id:'p5',name:'ماکارونی زر ۷۰۰ گرمی',cat:'خواربار',stock:62,min:15,buy:28000,sell:36000},{id:'p6',name:'مایع ظرفشویی پریل ۱ لیتری',cat:'شوینده',stock:6,min:10,buy:55000,sell:69000},{id:'p7',name:'چای شهرزاد ۵۰۰ گرمی',cat:'نوشیدنی',stock:18,min:8,buy:175000,sell:210000},{id:'p8',name:'نوشابه کوکاکولا خانواده',cat:'نوشیدنی',stock:38,min:12,buy:29000,sell:38000}];
+function seed(){const n=new Date(),y=new Date(Date.now()-86400000*2);return{users:JSON.parse(JSON.stringify(USERS)),products:JSON.parse(JSON.stringify(PRODUCTS)),sales:[{id:'s1',sellerId:'u_s1',sellerName:'فروشنده ۱ (علی)',date:n.toISOString(),synced:true,items:[{productId:'p2',name:'روغن مایع لادن ۱ لیتری',qty:2,price:79000}],total:158000},{id:'s2',sellerId:'u_s3',sellerName:'فروشنده ۳ (مریم)',date:n.toISOString(),synced:true,items:[{productId:'p4',name:'شیر پرچرب کاله ۱ لیتری',qty:3,price:40000},{productId:'p5',name:'ماکارونی زر ۷۰۰ گرمی',qty:2,price:36000}],total:192000},{id:'s3',sellerId:'u_s2',sellerName:'فروشنده ۲ (رضا)',date:y.toISOString(),synced:true,items:[{productId:'p3',name:'برنج هاشمی ۱۰ کیلویی',qty:1,price:1050000}],total:1050000}],purchases:[{id:'b1',buyerName:'مسئول خرید',date:n.toISOString(),productId:'p5',productName:'ماکارونی زر ۷۰۰ گرمی',qty:30,buyPrice:28000,note:'پخش زر ماکارون',synced:true}]}}
+let S=load(),U=null,F='all',RP='today',C=[];
+function load(){try{const r=localStorage.getItem(K);return r?JSON.parse(r):seed()}catch{return seed()}}
+function save(){localStorage.setItem(K,JSON.stringify(S));pb()}
+function j(iso){const d=new Date(iso);try{const l=new Intl.DateTimeFormat('fa-IR-u-nu-latn',{year:'numeric',month:'2-digit',day:'2-digit'}).format(d);const p=l.split('/');const dp=new Intl.DateTimeFormat('fa-IR',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(d);return{full:l,ym:p[0]+'/'+p[1],y:p[0],display:dp}}catch{return{full:iso.slice(0,10),ym:iso.slice(0,7),y:iso.slice(0,4),display:iso.slice(0,16)}}}
+function fmt(n){return Number(n||0).toLocaleString('fa-IR')}
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.remove('hidden');setTimeout(()=>t.classList.add('hidden'),2400)}
+function ns(){const e=document.getElementById('netStatus');if(navigator.onLine){e.textContent='● آنلاین';e.className='status-pill status-online'}else{e.textContent='● آفلاین (ذخیره محلی)';e.className='status-pill status-offline'}}
+window.addEventListener('online',ns);window.addEventListener('offline',ns);
+function pb(){const ps=S.sales.filter(s=>!s.synced).length;const pb2=S.purchases.filter(p=>!p.synced).length;const t=ps+pb2;const b=document.getElementById('pendingBanner');if(t>0){b.classList.remove('hidden');document.getElementById('pendingText').textContent=fmt(t)+' ثبت در انتظار ارسال'}else b.classList.add('hidden')}
+function simulateSync(){if(!navigator.onLine)return toast('ایترنت قطع است');S.sales.forEach(s=>s.synced=true);S.purchases.forEach(p=>p.synced=true);save();toast('✅ همگام‌سازی شد')}
+function initLogin(){document.getElementById('loginUser').innerHTML=S.users.map(u=>`<option value="${u.id}">${u.name}</option>`).join('')}
+function doLogin(){const uid=document.getElementById('loginUser').value;const pin=document.getElementById('loginPin').value.trim();const u=S.users.find(x=>x.id===uid);if(!u||u.pin!==pin)return toast('❌ رمز اشتباه');U=u;document.getElementById('loginScreen').classList.add('hidden');document.getElementById('appShell').classList.remove('hidden');document.getElementById('headerUserInfo').textContent=u.name;document.getElementById('btnShowAddProduct').classList.toggle('hidden',u.role!=='owner');bn();ns();pb();if(u.role==='owner')sw('dashboard');else if(u.role==='buyer')sw('purchase');else sw('sale')}
+function doLogout(){U=null;C=[];document.getElementById('loginPin').value='';document.getElementById('appShell').classList.add('hidden');document.getElementById('loginScreen').classList.remove('hidden')}
+function bn(){let t=[];if(U.role==='owner')t=[{id:'dashboard',i:'🏠',l:'داشبورد'},{id:'inventory',i:'📦',l:'کالاها'},{id:'sale',i:'🛒',l:'فروش'},{id:'purchase',i:'📥',l:'ورودی'},{id:'reports',i:'📊',l:'گزارش'}];else if(U.role==='buyer')t=[{id:'purchase',i:'📥',l:'ورودی'},{id:'inventory',i:'📦',l:'موجودی'}];else t=[{id:'sale',i:'🛒',l:'فروش'},{id:'inventory',i:'📦',l:'موجودی'}];document.getElementById('bottomNav').innerHTML=t.map(x=>`<button class="nav-btn" data-tab="${x.id}" onclick="sw('${x.id}')"><span class="ico">${x.i}</span><span>${x.l}</span></button>`).join('')}
+function sw(id){document.querySelectorAll('.tab-sec').forEach(s=>s.classList.add('hidden'));document.getElementById('tab-'+id).classList.remove('hidden');document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));if(id==='dashboard')rd();if(id==='inventory')ri();if(id==='sale')rs();if(id==='purchase')rp();if(id==='reports')rr()}
+function rd(){const tj=j(new Date().toISOString());document.getElementById('todayDateLbl').textContent='امروز: '+tj.full;let st=0,sm=0,sy=0;S.sales.forEach(s=>{const sj=j(s.date);if(sj.full===tj.full)st+=s.total;if(sj.ym===tj.ym)sm+=s.total;if(sj.y===tj.y)sy+=s.total});const lc=S.products.filter(p=>p.stock<=p.min).length;document.getElementById('statToday').textContent=fmt(st);document.getElementById('statMonth').textContent=fmt(sm);document.getElementById('statYear').textContent=fmt(sy);document.getElementById('statLowCount').textContent=fmt(lc);const sl=S.users.filter(u=>u.role==='seller');const tt=sl.map(u=>{const us=S.sales.filter(s=>s.sellerId===u.id);return{name:u.name,count:us.length,sum:us.reduce((a,b)=>a+b.total,0)}});const mx=Math.max(1,...tt.map(t=>t.sum));document.getElementById('sellersPerfList').innerHTML=tt.map(t=>`<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-size:13px"><b>${t.name}</b><span>${fmt(t.sum)} ت (${fmt(t.count)} فاکتور)</span></div><div class="bar-bg"><div class="bar-fill" style="width:${Math.round(t.sum/mx*100)}%"></div></div></div>`).join('');const rp=S.purchases.slice().reverse().slice(0,5);document.getElementById('recentPurchasesList').innerHTML=rp.length?rp.map(p=>`<div class="item-row"><div><div class="item-name">${p.productName}</div><div class="item-meta">${p.buyerName} • ${j(p.date).display} ${p.note?'• '+p.note:''}</div></div><span class="badge badge-ok">+${fmt(p.qty)}</span></div>`).join(''):'<div class="item-meta">ورودی ثبت نشده.</div>'}
+function openInventoryLow(){F='low';sw('inventory');document.querySelectorAll('#tab-inventory .chip').forEach(c=>c.classList.toggle('active',c.dataset.f==='low'));ri()}
+function setInvFilter(f,b){F=f;document.querySelectorAll('#tab-inventory .chip').forEach(c=>c.classList.remove('active'));b.classList.add('active');ri()}
+function toggleAddProductForm(){document.getElementById('addProductForm').classList.toggle('hidden')}
+function addNewProduct(){const n=document.getElementById('pName').value.trim();const ct=document.getElementById('pCat').value.trim()||'عمومی';const st=Number(document.getElementById('pStock').value)||0;const mn=Number(document.getElementById('pMin').value)||5;const by=Number(document.getElementById('pBuy').value)||0;const sl=Number(document.getElementById('pSell').value)||0;if(!n||!sl)return toast('نام و قیمت فروش لازمه');S.products.unshift({id:'p_'+Date.now(),name:n,cat:ct,stock:st,min:mn,buy:by,sell:sl});save();document.getElementById('pName').value='';document.getElementById('addProductForm').classList.add('hidden');ri();toast('✅ کالا اضافه شد')}
+function ri(){const q=(document.getElementById('invSearch').value||'').trim();let l=S.products.filter(p=>p.name.includes(q)||p.cat.includes(q));if(F==='low')l=l.filter(p=>p.stock<=p.min);if(F==='high')l=l.filter(p=>p.stock>=p.min*2);document.getElementById('inventoryList').innerHTML=l.length?l.map(p=>{let b=`<span class="badge badge-ok">موجودی: ${fmt(p.stock)}</span>`;if(p.stock<=p.min)b=`<span class="badge badge-low">کم شده! (${fmt(p.stock)})</span>`;else if(p.stock>=p.min*2)b=`<span class="badge badge-high">زیاد (${fmt(p.stock)})</span>`;return`<div class="item-row"><div><div class="item-name">${p.name}</div><div class="item-meta">${p.cat} • فروش: ${fmt(p.sell)} ت • حداقل: ${fmt(p.min)}</div></div><div>${b}</div></div>`}).join(''):'<div class="item-meta" style="padding:12px;text-align:center">کالایی پیدا نشد.</div>'}
+function rs(){const sel=document.getElementById('saleProductSelect');sel.innerHTML=S.products.map(p=>`<option value="${p.id}">${p.name} (${fmt(p.stock)} | ${fmt(p.sell)} ت)</option>`).join('');rc();const mine=S.sales.filter(s=>U.role==='owner'||s.sellerId===U.id).slice().reverse().slice(0,6);document.getElementById('mySalesList').innerHTML=mine.length?mine.map(s=>`<div class="item-row"><div><div class="item-name">${fmt(s.total)} تومان ${s.synced?'':'<span class="badge badge-low">آفلاین</span>'}</div><div class="item-meta">${s.sellerName} • ${j(s.date).display} • ${s.items.map(i=>i.name+' ('+fmt(i.qty)+')').join('، ')}</div></div></div>`).join(''):'<div class="item-meta">فروشی ثبت نشده.</div>'}
+function addToCart(){const pid=document.getElementById('saleProductSelect').value;const qty=Math.max(1,Number(document.getElementById('saleQty').value)||1);const p=S.products.find(x=>x.id===pid);if(!p)return;const e=C.find(c=>c.productId===pid);if(e)e.qty+=qty;else C.push({productId:p.id,name:p.name,qty,price:p.sell});document.getElementById('saleQty').value=1;rc()}
+function changeCartQty(i,d){C[i].qty+=d;if(C[i].qty<=0)C.splice(i,1);rc()}
+function rc(){const t=C.reduce((a,c)=>a+c.qty*c.price,0);document.getElementById('cartTotalLbl').textContent=fmt(t)+' تومان';document.getElementById('cartList').innerHTML=C.length?C.map((c,i)=>`<div class="cart-item"><div><b>${c.name}</b><br><span style="color:var(--muted)">${fmt(c.price)} × ${fmt(c.qty)} = ${fmt(c.price*c.qty)} ت</span></div><div class="qty-ctrl"><button class="qty-btn" onclick="changeCartQty(${i},1)">+</button><span>${fmt(c.qty)}</span><button class="qty-btn" onclick="changeCartQty(${i},-1)">-</button></div></div>`).join(''):'<div class="item-meta">سبد خالیه. بالا کالا اضافه کن.</div>'}
+function submitSale(){if(!C.length)return toast('اول یک کالا اضافه کن');let t=0;C.forEach(it=>{const p=S.products.find(x=>x.id===it.productId);if(p)p.stock-=it.qty;t+=it.qty*it.price});S.sales.push({id:'s_'+Date.now(),sellerId:U.id,sellerName:U.name,date:new Date().toISOString(),items:JSON.parse(JSON.stringify(C)),total:t,synced:navigator.onLine});C=[];save();rs();toast(navigator.onLine?'✅ فروش ثبت شد':'💾 آفلاین ذخیره شد')}
+function rp(){const sel=document.getElementById('buyProductSelect');sel.innerHTML=S.products.map(p=>`<option value="${p.id}">${p.name} (موجودی: ${fmt(p.stock)})</option>`).join('');const l=S.purchases.slice().reverse().slice(0,12);document.getElementById('purchaseHistoryList').innerHTML=l.length?l.map(p=>`<div class="item-row"><div><div class="item-name">${p.productName}</div><div class="item-meta">${p.buyerName} • ${j(p.date).display} ${p.note?'• '+p.note:''}</div></div><span class="badge badge-ok">+${fmt(p.qty)}</span></div>`).join(''):'<div class="item-meta">ورودی ثبت نشده.</div>'}
+function submitPurchase(){const pid=document.getElementById('buyProductSelect').value;const qty=Math.max(1,Number(document.getElementById('buyQty').value)||1);const price=Number(document.getElementById('buyPrice').value)||0;const note=document.getElementById('buyNote').value.trim();const p=S.products.find(x=>x.id===pid);if(!p)return;p.stock+=qty;if(price>0)p.buy=price;S.purchases.push({id:'b_'+Date.now(),buyerName:U.name,date:new Date().toISOString(),productId:p.id,productName:p.name,qty,buyPrice:price||p.buy,note,synced:navigator.onLine});save();document.getElementById('buyQty').value=10;document.getElementById('buyPrice').value='';document.getElementById('buyNote').value='';rp();toast('✅ ورودی ثبت شد')}
+function setReportPeriod(p,b){RP=p;document.querySelectorAll('#tab-reports .chip').forEach(c=>c.classList.remove('active'));b.classList.add('active');rr()}
+function rr(){const sel=document.getElementById('reportSellerFilter');if(!sel.options.length)sel.innerHTML=`<option value="all">همه فروشنده‌ها</option>`+S.users.filter(u=>u.role!=='buyer').map(u=>`<option value="${u.id}">${u.name}</option>`).join('');const cs=sel.value||'all';const tj=j(new Date().toISOString());const f=S.sales.filter(s=>{if(cs!=='all'&&s.sellerId!==cs)return false;const sj=j(s.date);if(RP==='today')return sj.full===tj.full;if(RP==='month')return sj.ym===tj.ym;if(RP==='year')return sj.y===tj.y;return true}).slice().reverse();const t=f.reduce((a,b)=>a+b.total,0);document.getElementById('reportTotalSum').textContent=fmt(t)+' تومان';document.getElementById('reportSalesList').innerHTML=f.length?f.map(s=>`<div class="item-row"><div><div class="item-name">${s.sellerName} — ${fmt(s.total)} تومان</div><div class="item-meta">${j(s.date).display} • ${s.items.map(i=>i.name+' ×'+fmt(i.qty)).join('، ')}</div></div></div>`).join(''):'<div class="item-meta" style="text-align:center;padding:12px">فروشی در این بازه نیست.</div>'}
+function resetDemoData(){if(!confirm('به اطلاعات نمونه برگردد؟'))return;S=seed();save();sw('dashboard');toast('اطلاعات نمونه بازگردانی شد')}
+initLogin();
+</script>
+</body>
+</html>
