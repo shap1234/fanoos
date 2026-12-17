@@ -368,4 +368,39 @@ function wipeFloatingButtons(){
 wipeFloatingButtons();
 var wipeTimer = setInterval(wipeFloatingButtons, 400);
 setTimeout(function(){ clearInterval(wipeTimer); wipeFloatingButtons(); }, 4000);
-</script></body></html>
+</script>
+<script>
+var _fbBusy=false;
+async function fixBuys(silent){
+  var k=(typeof akGet==='function')?akGet():'';
+  if(!k||!navigator.onLine){if(!silent)toast('❌ اینترنت یا کلید مشکل دارد');return}
+  try{
+    var r=await fetch('https://ztgcpqmdsymcijusgvkj.supabase.co/rest/v1/f_purchases?select=*&limit=5000',{headers:{apikey:k,Authorization:'Bearer '+k}});
+    if(!r.ok){if(!silent)toast('❌ خطای سرور '+r.status);return}
+    var rows=await r.json();
+    var map={},onServer={};
+    S.purchases.forEach(function(x){map[x.id]=x});
+    rows.forEach(function(x){
+      onServer[x.id]=true;
+      map[x.id]={id:x.id,bn:x.buyer_name||'',pn:x.product_name||'',pid:x.product_id||'',qty:Number(x.qty)||0,buy:Number(x.buy_price)||0,note:x.note||'',date:x.created_at||new Date().toISOString()};
+    });
+    Object.keys(map).forEach(function(id){
+      if(!onServer[id]){var q=map[id];au('f_purchases',{id:q.id,buyer_name:q.bn,product_id:q.pid,product_name:q.pn,qty:q.qty,buy_price:q.buy,note:q.note,created_at:q.date})}
+    });
+    S.purchases=Object.keys(map).map(function(id){return map[id]}).sort(function(a,b){return new Date(a.date)-new Date(b.date)});
+    SD();
+    var cur=document.querySelector('.nav button.on');
+    if(cur&&U){_fbBusy=true;try{SW(cur.dataset.tab)}finally{_fbBusy=false}}
+    if(!silent)toast('✅ ورودی‌های سرور: '+rows.length+' | روی گوشی: '+S.purchases.length);
+  }catch(e){if(!silent)toast('❌ '+e.message)}
+}
+// دکمه همگام‌سازی منو هم ورودی‌ها را می‌گیرد
+window.triggerSync=function(){toggleSideMenu();fixBuys(false);if(typeof apull==='function')apull(true)};
+// هر بار وارد تب ورودی یا داشبورد شو، ورودی‌ها تازه می‌شوند
+var _swFB=SW;
+SW=function(id){_swFB(id);if(!_fbBusy&&(id==='buy'||id==='dash'))setTimeout(function(){fixBuys(true)},800)};
+// هر ۳۰ ثانیه و یک بار بعد از باز شدن
+setInterval(function(){if(U)fixBuys(true)},30000);
+setTimeout(function(){if(U)fixBuys(true)},3000);
+</script>
+</body></html>
