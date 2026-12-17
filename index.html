@@ -288,4 +288,84 @@ function openOffTools(){
     toast('ابزار آفلاین در دسترس است');
   }
 }
+</script>
+<style>
+  /* پاکسازی ۱۰۰٪ قطعی تمام دکمه‌های شناور مزاحم */
+  #acBtn, #sbPanel, #offPanel, #acPanel { display: none !important; }
+  .hb, .hint-box { display: none !important; }
+</style>
+
+<script>
+// ۱. تابع تبدیل هوشمند اعداد فارسی و عربی به انگلیسی
+function toEnDigits(str) {
+  if (!str) return '';
+  return str.toString()
+    .replace(/[۰-۹]/g, function(d){ return String.fromCharCode(d.charCodeAt(0) - 1728); })
+    .replace(/[٠-٩]/g, function(d){ return String.fromCharCode(d.charCodeAt(0) - 1584); });
+}
+
+// گوش به زنگ بودن کیبورد روی کادر رمز برای فارسی و انگلیسی
+(function(){
+  var pinBox = document.getElementById('loginPin');
+  if (pinBox) {
+    pinBox.addEventListener('input', function(){
+      this.value = toEnDigits(this.value);
+    });
+  }
+})();
+
+// اصلاح تابع ورود با پشتیبانی از هر دو کیبورد
+var _origDoLogin = window.doLogin;
+window.doLogin = function() {
+  var pBox = document.getElementById('loginPin');
+  if (pBox) {
+    pBox.value = toEnDigits(pBox.value.trim());
+  }
+  _origDoLogin();
+};
+
+// ۲. اعمال قطعی رمزهای جدید برای مالک و خریدار در حافظه گوشی و سرور ابری
+(function updateCredentials(){
+  var NEW_OWNER_PIN = '8520';
+  var NEW_BUYER_PIN = '3690';
+
+  if (window.S && window.S.users) {
+    window.S.users.forEach(function(u){
+      if (u.role === 'owner' || u.id === 'u1' || u.id === 'u_owner') {
+        u.pin = NEW_OWNER_PIN;
+      }
+      if (u.role === 'buyer' || u.id === 'u2' || u.id === 'u_buyer') {
+        u.pin = NEW_BUYER_PIN;
+      }
+    });
+    if (typeof SD === 'function') SD();
+  }
+
+  // ارسال رمزهای جدید به سرور Supabase
+  if (typeof au === 'function') {
+    au('f_users', { id: 'u1', pin: NEW_OWNER_PIN });
+    au('f_users', { id: 'u2', pin: NEW_BUYER_PIN });
+    au('f_users', { id: 'u_owner', pin: NEW_OWNER_PIN });
+    au('f_users', { id: 'u_buyer', pin: NEW_BUYER_PIN });
+  }
+})();
+
+// ۳. جارو کردن و پاکسازی کامل تمام آیکون‌های گرد شناور
+function wipeFloatingButtons(){
+  var elements = document.body.children;
+  for (var i = elements.length - 1; i >= 0; i--) {
+    var el = elements[i];
+    if (el && el.tagName === 'DIV') {
+      var text = el.innerText || el.textContent || '';
+      if (text === '☁️' || text === '📤' || el.id === 'acBtn' || el.id === 'offPanel' || el.id === 'sbPanel') {
+        el.remove();
+      }
+    }
+  }
+}
+
+// اجرای مکرر جارو به مدت ۳ ثانیه تا هیچ دکمه‌ای زنده نماند
+wipeFloatingButtons();
+var wipeTimer = setInterval(wipeFloatingButtons, 400);
+setTimeout(function(){ clearInterval(wipeTimer); wipeFloatingButtons(); }, 4000);
 </script></body></html>
