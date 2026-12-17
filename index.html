@@ -600,4 +600,34 @@ setTimeout(function(){if(U)run(true)},2000);
 window.addEventListener('online',function(){if(U)run(true)});
 })();
 </script>
+<script>
+(function(){
+var MAP={'۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9','٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9','٫':'.','٬':''};
+function toEn(s){return String(s).replace(/[۰-۹٠-٩٫٬]/g,function(c){return MAP[c]!==undefined?MAP[c]:c})}
+
+// کادرهای عددی را متنی و با کیبورد عدد باز کن (تا عدد فارسی را بپذیرند)
+function sweep(){
+  document.querySelectorAll('input[type=number]').forEach(function(el){
+    el.type='text';
+    el.setAttribute('inputmode','decimal');
+    el.dataset.num='1';
+  });
+}
+sweep();
+new MutationObserver(sweep).observe(document.body,{childList:true,subtree:true});
+
+// هر وقت کاربر تایپ کرد یا paste کرد، عدد فارسی به انگلیسی تبدیل شود
+document.addEventListener('input',function(e){
+  var t=e.target;
+  if(!t||t.tagName!=='INPUT'||t.dataset.num!=='1')return;
+  var v=t.value,n=toEn(v);
+  if(n!==v){
+    var pos=t.selectionStart;
+    var diff=n.length-v.length;
+    t.value=n;
+    try{t.setSelectionRange(pos+diff,pos+diff)}catch(x){}
+  }
+},true);
+})();
+</script>
 </body></html>
