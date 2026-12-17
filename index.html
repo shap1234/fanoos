@@ -1908,4 +1908,190 @@ setInterval(pullBarcodes,20000);
 window.addEventListener('online',pullBarcodes);
 })();
 </script>
+<script>
+(function(){
+var SB='https://ztgcpqmdsymcijusgvkj.supabase.co';
+var KEY='sb_publishable_RDfpwxqPJzjo0GOW_EOl5g_lGHhXPr3';
+function H(j){var h={apikey:KEY};if(j)h['Content-Type']='application/json';return h}
+function closeDrawer(){try{var d=document.getElementById('sideDrawer'),o=document.getElementById('sideOverlay');if(d)d.classList.remove('active');if(o)o.classList.remove('active')}catch(e){}}
+function card(t,v,c){return'<div class="sc'+(c?' '+c:'')+'"><small>'+t+'</small><b>'+v+'</b></div>'}
+
+// ===== ۱) تاریخچه فروش و خرید با اصلاح و حذف =====
+window.mfHistory=function(){
+  if(!U){alert('اول وارد شو');return}
+  closeDrawer();
+  var html='<div class="grid">'+card('فروش‌ها',fmt(S.sales.length)+' فاکتور','p')+card('ورودی‌ها',fmt(S.purchases.length)+' مورد')+'</div>'+
+  '<div class="chips"><span class="chip on" id="hTS" onclick="mfHT(\'sale\')">🧾 فروش‌ها</span><span class="chip" id="hTB" onclick="mfHT(\'buy\')">📥 ورودی‌ها</span></div>'+
+  '<div id="hList"></div>';
+  openPanel('📜 تاریخچه فروش و خرید',html);
+  mfHT('sale');
+};
+
+window.mfHT=function(type){
+  var ts=document.getElementById('hTS'),tb=document.getElementById('hTB');
+  if(ts)ts.classList.toggle('on',type==='sale');
+  if(tb)tb.classList.toggle('on',type==='buy');
+  var el=document.getElementById('hList');if(!el)return;
+  if(type==='sale'){
+    var isO=U.role==='owner';
+    el.innerHTML=S.sales.slice().reverse().map(function(s){
+      var items=(s.items||[]).map(function(i){return(i.n||'')+' ×'+(i.q||i.qty)}).join('، ');
+      var b='';
+      if(isO)b='<div style="margin-top:6px;display:flex;gap:6px"><button class="btn bo" style="width:auto;padding:4px 8px;font-size:11px" onclick="mfES(\''+s.id+'\')">✏️ اصلاح</button><button class="btn br" style="width:auto;padding:4px 8px;font-size:11px" onclick="mfDS(\''+s.id+'\')">🗑️ حذف</button></div>';
+      return'<div style="border:1px solid #eee;border-radius:10px;padding:10px;margin:8px 0"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fmt(s.total)+' تومان</b><span class="bg '+(s.pay_type==='نسیه'?'blo':'bok')+'">'+(s.pay_type||'نقدی')+'</span></div><div class="mt">'+(s.sn||'')+' • '+jal(s.date).display+'</div><div class="mt">'+items+'</div>'+(s.customer?'<div class="mt">مشتری: '+s.customer+'</div>':'')+b+'</div>';
+    }).join('')||'<div class="mt" style="text-align:center;padding:12px">فروشی نیست</div>';
+  }else{
+    var isO2=U.role==='owner'||U.role==='buyer';
+    el.innerHTML=S.purchases.slice().reverse().map(function(p){
+      var b=isO2?'<div style="margin-top:6px"><button class="btn br" style="width:auto;padding:4px 8px;font-size:11px" onclick="mfDB(\''+p.id+'\')">🗑️ حذف</button></div>':'';
+      return'<div style="border:1px solid #eee;border-radius:10px;padding:10px;margin:8px 0"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+p.pn+' ×'+p.qty+'</b><span class="bg bok">+'+fmt(p.qty)+'</span></div><div class="mt">'+(p.bn||'')+' • '+jal(p.date).display+(p.note?' • '+p.note:'')+'</div>'+b+'</div>';
+    }).join('')||'<div class="mt" style="text-align:center;padding:12px">ورودی نیست</div>';
+  }
+};
+
+// حذف فروش + برگرداندن موجودی
+window.mfDS=async function(id){
+  if(!confirm('این فاکتور حذف شود؟ موجودی کالاها به حالت قبل برمی‌گردد.'))return;
+  var s=S.sales.find(function(x){return x.id===id});if(!s)return;
+  (s.items||[]).forEach(function(it){var p=S.products.find(function(x){return x.id==(it.id||it.productId)});if(p)p.stock+=(Number(it.q)||Number(it.qty)||0)});
+  S.sales=S.sales.filter(function(x){return x.id!==id});SD();
+  if(navigator.onLine){
+    try{await fetch(SB+'/rest/v1/f_sales?id=eq.'+encodeURIComponent(id),{method:'DELETE',headers:{apikey:KEY,Prefer:'return=minimal'}})}catch(e){}
+    (s.items||[]).forEach(function(it){var p=S.products.find(function(x){return x.id==(it.id||it.productId)});if(p)fetch(SB+'/rest/v1/f_products?id=eq.'+encodeURIComponent(p.id),{method:'PATCH',headers:H(true),body:JSON.stringify({stock:p.stock})}).catch(function(){})});
+  }
+  mfHT('sale');toast('🗑️ فاکتور حذف شد');
+};
+
+// حذف ورودی + کم کردن موجودی
+window.mfDB=async function(id){
+  if(!confirm('این ورودی حذف شود؟ موجودی کالا کم می‌شود.'))return;
+  var q=S.purchases.find(function(x){return x.id===id});if(!q)return;
+  var prod=S.products.find(function(x){return x.id==q.pid});
+  if(prod){prod.stock=Math.max(0,prod.stock-(Number(q.qty)||0));SD();if(navigator.onLine)fetch(SB+'/rest/v1/f_products?id=eq.'+encodeURIComponent(prod.id),{method:'PATCH',headers:H(true),body:JSON.stringify({stock:prod.stock})}).catch(function(){})}
+  S.purchases=S.purchases.filter(function(x){return x.id!==id});SD();
+  if(navigator.onLine){try{await fetch(SB+'/rest/v1/f_purchases?id=eq.'+encodeURIComponent(id),{method:'DELETE',headers:{apikey:KEY,Prefer:'return=minimal'}})}catch(e){}}
+  mfHT('buy');toast('🗑️ ورودی حذف شد');
+};
+
+// اصلاح فاکتور (پرداخت + مشتری + تعداد اقلام)
+window.mfES=function(id){
+  var s=S.sales.find(function(x){return x.id===id});if(!s)return;
+  var itemsHtml=(s.items||[]).map(function(i,idx){
+    return'<div style="display:flex;justify-content:space-between;align-items:center;background:#f8f7fc;padding:8px;border-radius:8px;margin-bottom:6px"><div><b>'+(i.n||i.name||'')+'</b><br><span style="color:#888">'+fmt(i.p||i.price)+' ت</span></div><div style="display:flex;align-items:center;gap:6px"><button onclick="mfEQ(\''+id+'\','+idx+',-1)" style="width:26px;height:26px;border-radius:6px;border:1px solid #ddd;background:#fff">-</button><b>'+fmt(i.q||i.qty)+'</b><button onclick="mfEQ(\''+id+'\','+idx+',1)" style="width:26px;height:26px;border-radius:6px;border:1px solid #ddd;background:#fff">+</button></div></div>';
+  }).join('');
+  var html='<div class="box"><h3>✏️ اصلاح فاکتور '+fmt(s.total)+' تومان</h3>'+itemsHtml+
+  '<label>نوع پرداخت</label><select id="ePT"><option'+(s.pay_type!=='نسیه'?' selected':'')+'>نقدی</option><option'+(s.pay_type==='نسیه'?' selected':'')+'>نسیه</option></select>'+
+  '<label>نام مشتری</label><input id="eCU" value="'+(s.customer||'')+'">'+
+  '<button class="btn bs" onclick="mfSS(\''+id+'\')">💾 ذخیره تغییرات</button></div>';
+  openPanel('✏️ اصلاح فاکتور',html);
+};
+
+window.mfEQ=function(id,idx,d){
+  var s=S.sales.find(function(x){return x.id===id});if(!s||!s.items||!s.items[idx])return;
+  var old=s.items[idx].q;
+  s.items[idx].q+=d;
+  if(s.items[idx].q<1)s.items[idx].q=1;
+  var diff=s.items[idx].q-old;
+  var p=S.products.find(function(x){return x.id==(s.items[idx].id||s.items[idx].productId)});
+  if(p)p.stock-=diff;
+  s.total=s.items.reduce(function(a,i){return a+(i.q||i.qty||0)*(i.p||i.price||0)},0);
+  SD();
+  if(p&&navigator.onLine)fetch(SB+'/rest/v1/f_products?id=eq.'+encodeURIComponent(p.id),{method:'PATCH',headers:H(true),body:JSON.stringify({stock:p.stock})}).catch(function(){});
+  mfES(id);
+};
+
+window.mfSS=async function(id){
+  var s=S.sales.find(function(x){return x.id===id});if(!s)return;
+  var pt=document.getElementById('ePT'),cu=document.getElementById('eCU');
+  if(pt)s.pay_type=pt.value;
+  if(cu)s.customer=cu.value.trim();
+  s.total=s.items.reduce(function(a,i){return a+(i.q||i.qty||0)*(i.p||i.price||0)},0);
+  SD();
+  if(navigator.onLine){try{await fetch(SB+'/rest/v1/f_sales?id=eq.'+encodeURIComponent(id),{method:'PATCH',headers:H(true),body:JSON.stringify({total:s.total,pay_type:s.pay_type,customer:s.customer})})}catch(e){}}
+  mfHistory();toast('✅ فاکتور اصلاح شد');
+};
+
+// ===== ۲) انتخاب سایز کاغذ قبل از چاپ =====
+window.mfPrintSize=function(){
+  try{document.getElementById('sideDrawer').classList.remove('active');document.getElementById('sideOverlay').classList.remove('active')}catch(e){}
+  if(!S.sales.length){alert('هنوز فروشی ثبت نشده');return}
+  var opts=S.sales.slice().reverse().slice(0,100).map(function(s){
+    return'<option value="'+s.id+'">'+fmt(s.total)+' ت • '+jal(s.date).display+' • '+(s.sn||'')+'</option>';
+  }).join('');
+  var old=document.getElementById('fpPanel');if(old)old.remove();
+  var o=document.createElement('div');o.id='fpPanel';
+  o.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:#f4f5f9;z-index:900;overflow:auto;padding:12px 12px 40px';
+  o.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="color:#311b69;font-size:16px">🖨️ چاپ فاکتور</b><button onclick="document.getElementById(\'fpPanel\').remove()" style="border:none;background:#311b69;color:#fff;border-radius:10px;padding:6px 12px">بستن ✕</button></div>'+
+  '<div class="box"><h3>انتخاب فاکتور</h3><label>فاکتور</label><select id="prSale">'+opts+'</select>'+
+  '<label>نام مشتری (اختیاری)</label><input id="prCustomer" placeholder="مشتری محترم"></div>'+
+  '<div class="box"><h3>📐 انتخاب اندازه کاغذ</h3>'+
+    '<button class="btn bp" onclick="mfDoPrint(\'A4\')" style="margin-bottom:8px">📄 A4 — صفحه کامل</button>'+
+    '<button class="btn bp" style="background:#5e35b1" onclick="mfDoPrint(\'A5\')" style="margin-bottom:8px">📄 A5 — نیم صفحه</button>'+
+    '<button class="btn bp" style="background:#00897b" onclick="mfDoPrint(\'R\')">🧾 رسید حرارتی — ۸۰ میلی‌متر</button>'+
+  '</div>';
+  document.body.appendChild(o);
+};
+
+window.mfDoPrint=function(size){
+  var panel=document.getElementById('fpPanel');if(panel)panel.remove();
+  var sel=document.getElementById('prSale');if(!sel)return;
+  var s=S.sales.find(function(x){return x.id===sel.value});if(!s)return;
+  var custEl=document.getElementById('prCustomer');
+  var cust=(custEl&&custEl.value.trim())||s.customer||'مشتری محترم';
+  var rows=(s.items||[]).map(function(i){
+    var q=Number(i.q||i.qty)||0,p=Number(i.p||i.price)||0;
+    return'<tr><td style="padding:3px;border-bottom:1px dashed #999">'+(i.n||i.name||'')+'</td><td style="padding:3px;border-bottom:1px dashed #999;text-align:center">'+fmt(q)+'</td><td style="padding:3px;border-bottom:1px dashed #999;text-align:center">'+fmt(p)+'</td><td style="padding:3px;border-bottom:1px dashed #999;text-align:left">'+fmt(q*p)+'</td></tr>';
+  }).join('');
+  var old=document.getElementById('printOnly');if(old)old.remove();
+  var d=document.createElement('div');d.id='printOnly';
+  var body='';
+  if(size==='R'){
+    d.style.cssText='font-family:Tahoma;font-size:11px;width:74mm;padding:4mm';
+    body='<div style="text-align:center;border-bottom:1px dashed #000;padding-bottom:3px;margin-bottom:4px"><div style="font-weight:bold;font-size:13px">🏮 هایپر مارکت فانوس</div><div style="font-size:10px">'+jal(s.date).display+'</div></div>'+
+    '<div style="font-size:10px;margin-bottom:4px">مشتری: '+cust+'<br>فروشنده: '+(s.sn||'')+'</div>'+
+    '<table style="width:100%;border-collapse:collapse;font-size:10px"><tr><td style="border-bottom:1px dashed #000;padding:2px">کالا</td><td style="border-bottom:1px dashed #000;padding:2px;text-align:center">تعداد</td><td style="border-bottom:1px dashed #000;padding:2px;text-align:center">قیمت</td><td style="border-bottom:1px dashed #000;padding:2px;text-align:left">جمع</td></tr>'+rows+'</table>'+
+    '<div style="margin-top:4px;font-weight:bold;font-size:13px;text-align:left">جمع: '+fmt(s.total)+' ت</div>'+
+    '<div style="margin-top:6px;font-size:9px;text-align:center">از خرید شما متشکریم</div>';
+  }else if(size==='A5'){
+    d.style.cssText='font-family:Tahoma;font-size:12px;width:148mm;padding:10mm';
+    body='<div style="text-align:center;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:8px"><div style="font-weight:bold;font-size:16px">🏮 هایپر مارکت فانوس</div><div style="font-size:12px">فاکتور فروش • '+jal(s.date).display+'</div></div>'+
+    '<div style="margin-bottom:8px">مشتری: '+cust+'<br>فروشنده: '+(s.sn||'')+' • پرداخت: '+(s.pay_type||'نقدی')+'</div>'+
+    '<table style="width:100%;border-collapse:collapse">'+rows+'</table>'+
+    '<div style="margin-top:8px;font-weight:bold;font-size:15px;text-align:left">جمع کل: '+fmt(s.total)+' تومان</div>'+
+    '<div style="margin-top:12px;font-size:11px;text-align:center">از خرید شما متشکریم 🙏</div>';
+  }else{
+    d.style.cssText='font-family:Tahoma;font-size:14px;width:210mm;padding:20mm';
+    body='<div style="text-align:center;border-bottom:3px double #000;padding-bottom:10px;margin-bottom:15px"><div style="font-weight:bold;font-size:22px">🏮 هایپر مارکت فانوس</div><div style="font-size:14px">فاکتور فروش</div></div>'+
+    '<div style="display:flex;justify-content:space-between;margin-bottom:15px"><div>تاریخ: '+jal(s.date).display+'<br>مشتری: '+cust+'</div><div>شماره: '+s.id.slice(-6)+'<br>فروشنده: '+(s.sn||'')+'</div></div>'+
+    '<table style="width:100%;border-collapse:collapse;border:1px solid #000"><tr style="background:#f0f0f0"><th style="padding:6px;border:1px solid #000">کالا</th><th style="padding:6px;border:1px solid #000">تعداد</th><th style="padding:6px;border:1px solid #000">قیمت</th><th style="padding:6px;border:1px solid #000">جمع</th></tr>'+rows+'</table>'+
+    '<div style="margin-top:15px;font-size:18px;font-weight:bold;text-align:left">جمع کل: '+fmt(s.total)+' تومان</div>'+
+    '<div style="margin-top:20px;font-size:12px;text-align:center">از خرید شما متشکریم 🙏</div>';
+  }
+  d.innerHTML=body;
+  document.body.appendChild(d);
+  var sid='ps_'+size;
+  var oldS=document.getElementById(sid);if(oldS)oldS.remove();
+  var st=document.createElement('style');st.id=sid;st.textContent='@media print{body>*:not(#printOnly){display:none!important}#printOnly{display:block!important;position:static!important;margin:0}}';
+  document.head.appendChild(st);
+  window.print();
+  setTimeout(function(){var x=document.getElementById('printOnly');if(x)x.remove();var s2=document.getElementById(sid);if(s2)s2.remove()},1000);
+};
+
+// ===== دکمه‌ها در منو =====
+function addDrawerBtns(){
+  var d=document.getElementById('sideDrawer');if(!d)return;
+  var old=document.getElementById('histDrawerBtn');if(old)old.remove();
+  if(!U)return;
+  var box=document.createElement('div');box.id='histDrawerBtn';
+  box.style.cssText='display:flex;flex-direction:column;gap:8px;border-bottom:1px solid #eee;padding-bottom:10px';
+  var html='';
+  if(U.role==='owner'||U.role==='seller')html+='<button class="btn bp" style="background:#6a1b9a" onclick="mfHistory()">📜 تاریخچه فروش و خرید</button>';
+  if(U.role==='owner')html+='<button class="btn bp" onclick="mfPrintSize()">🖨️ چاپ فاکتور (با انتخاب سایز)</button>';
+  if(html)box.innerHTML=html;
+  d.insertBefore(box,d.children[1]||null);
+}
+addDrawerBtns();
+var _oldL=window.doLogin;window.doLogin=function(){_oldL();setTimeout(addDrawerBtns,150)};
+})();
+    </script>
 </body></html>
