@@ -915,4 +915,250 @@ setTimeout(function(){if(U)run(true)},2000);
 window.addEventListener('online',function(){if(U)run(true)});
 })();
 </script>
+<script>
+(function(){
+var SB='https://ztgcpqmdsymcijusgvkj.supabase.co';
+var KEY='sb_publishable_RDfpwxqPJzjo0GOW_EOl5g_lGHhXPr3';
+var MAP={'۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9','٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9','٫':'.','٬':''};
+function toEn(s){return String(s==null?'':s).replace(/[۰-۹٠-٩٫٬]/g,function(c){return MAP[c]!==undefined?MAP[c]:c})}
+window.mfEn=toEn;
+function H(p){var h={apikey:KEY,'Content-Type':'application/json'};if(p)h.Prefer=p;return h}
+async function rq(m,tb,q,body,p){
+  var r=await fetch(SB+'/rest/v1/'+tb+(q||''),{method:m,headers:H(p),body:body!==undefined?JSON.stringify(body):undefined});
+  var t=await r.text();
+  if(!r.ok)throw new Error(tb+' کد '+r.status+': '+t.slice(0,120));
+  return t?JSON.parse(t):[];
+}
+
+// تاریخ شمسی به شماره روز (برای محاسبه روزهای مانده)
+function pJD(s){
+  var a=toEn(s).replace(/-/g,'/').split('/');
+  var jy=parseInt(a[0],10),jm=parseInt(a[1],10),jd=parseInt(a[2],10);
+  if(!jy||!jm||!jd||jm>12||jd>31)return NaN;
+  var eb=jy-(jy>=0?474:473);
+  var ey=474+((eb%2820)+2820)%2820;
+  return jd+(jm<=7?(jm-1)*31:(jm-1)*30+6)+Math.floor((ey*682-110)/2816)+(ey-1)*365+Math.floor(eb/2820)*1029983+1948319.5;
+}
+function todayJD(){return pJD(jal(new Date().toISOString()).full)}
+
+var PAY=[];
+try{PAY=JSON.parse(localStorage.getItem('fn_pay')||'[]')}catch(e){}
+
+function alertsList(){
+  var t=todayJD(),out=[];
+  PAY.forEach(function(p){
+    if(p.kind==='چکی'&&p.status==='در انتظار'){
+      var d=pJD(p.date)-t;
+      if(!isNaN(d)&&d<=7)out.push({p:p,d:d});
+    }
+  });
+  out.sort(function(a,b){return a.d-b.d});
+  return out;
+}
+function badge(){
+  var el=document.getElementById('mfBadge');
+  if(el){var n=alertsList().length;el.textContent=n?'('+fmt(n)+' هشدار)':''}
+}
+async function loadPay(silent){
+  if(!navigator.onLine)return;
+  try{
+    var r=await rq('GET','f_payments','?select=*&order=created_at.desc&limit=2000');
+    PAY=r.map(function(x){return{id:x.id,kind:x.kind,amount:Number(x.amount)||0,date:x.pay_date||'',owner:x.owner||'',bank:x.bank||'',receiver:x.receiver||'',note:x.note||'',status:x.status||''}});
+    localStorage.setItem('fn_pay',JSON.stringify(PAY));
+    badge();
+  }catch(e){if(!silent)alert('خطا در دریافت: '+e.message)}
+}
+
+function openPanel(title,html){
+  var o=document.getElementById('mfPanel');if(o)o.remove();
+  o=document.createElement('div');
+  o.id='mfPanel';
+  o.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:#f4f5f9;z-index:800;overflow:auto;padding:12px 12px 40px';
+  o.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="color:#311b69;font-size:16px">'+title+'</b><button onclick="mfClose()" style="border:none;background:#311b69;color:#fff;border-radius:10px;padding:6px 12px;font-size:13px">بستن ✕</button></div>'+html;
+  document.body.appendChild(o);
+}
+window.mfClose=function(){var o=document.getElementById('mfPanel');if(o)o.remove()};
+function closeDrawer(){
+  var d=document.getElementById('sideDrawer'),o=document.getElementById('sideOverlay');
+  if(d)d.classList.remove('active');
+  if(o)o.classList.remove('active');
+}
+function card(t,v,c){return'<div class="sc'+(c?' '+c:'')+'"><small>'+t+'</small><b>'+v+'</b></div>'}
+
+// فیلتر دوره
+window.mfPer='month';
+function inPer(iso){
+  var per=window.mfPer;
+  if(per==='all')return true;
+  var tj=jal(new Date().toISOString()),sj=jal(iso);
+  if(per==='today')return sj.full===tj.full;
+  if(per==='month')return sj.ym===tj.ym;
+  return sj.y===tj.y;
+}
+function perBtns(fn){
+  return'<div style="margin:6px 0">'+[['today','امروز'],['month','این ماه'],['year','امسال'],['all','کل']].map(function(x){
+    return'<span class="chip'+(window.mfPer===x[0]?' on':'')+'" onclick="mfSetPer(\''+x[0]+'\',\''+fn+'\')">'+x[1]+'</span>';
+  }).join('')+'</div>';
+}
+window.mfSetPer=function(p,fn){window.mfPer=p;if(fn==='profit')renderProfit();else renderPay()};
+
+// ===== سود و سرمایه =====
+function renderProfit(){
+  var agg={},rev=0,cost=0;
+  S.sales.forEach(function(s){
+    if(!inPer(s.date))return;
+    (s.items||[]).forEach(function(it){
+      var id=it.id||it.productId;
+      var q=Number(it.q!=null?it.q:it.qty)||0;
+      var pr=Number(it.p!=null?it.p:it.price)||0;
+      var pd=S.products.find(function(x){return x.id===id});
+      var buy=it.b!=null?Number(it.b):(pd?Number(pd.buy)||0:0);
+      var r=agg[id]||(agg[id]={name:it.n||it.name||(pd?pd.name:'?'),qty:0,rev:0,cost:0});
+      r.qty+=q;r.rev+=q*pr;r.cost+=q*buy;
+      rev+=q*pr;cost+=q*buy;
+    });
+  });
+  var profit=rev-cost;
+  var rows=Object.keys(agg).map(function(k){var r=agg[k];r.profit=r.rev-r.cost;return r}).sort(function(a,b){return b.profit-a.profit});
+  var nq=0,nv=0;
+  S.purchases.forEach(function(q){if(inPer(q.date)){nq+=Number(q.qty)||0;nv+=(Number(q.qty)||0)*(Number(q.buy)||0)}});
+  var cap=S.purchases.reduce(function(a,q){return a+(Number(q.qty)||0)*(Number(q.buy)||0)},0);
+  var inv=S.products.reduce(function(a,p){return a+(Number(p.stock)||0)*(Number(p.buy)||0)},0);
+  var pct=rev>0?Math.round(profit/rev*100):0;
+
+  var html=perBtns('profit')+
+  '<div class="grid">'+card('سود دوره',fmt(profit)+' ت','p')+card('فروش دوره',fmt(rev)+' ت')+card('درصد سود',fmt(pct)+' %')+card('هزینه کالای فروخته‌شده',fmt(cost)+' ت')+'</div>'+
+  '<div class="box"><h3>💰 سرمایه</h3><div class="grid">'+card('کل سرمایه گذاشته‌شده',fmt(cap)+' ت')+card('ارزش موجودی الان (به قیمت خرید)',fmt(inv)+' ت')+card('ورودی جدید (دوره)',fmt(nq)+' عدد')+card('مبلغ ورودی جدید (دوره)',fmt(nv)+' ت')+'</div></div>'+
+  '<div class="box"><h3>📈 سود هر کالا (دوره)</h3>'+(rows.length?rows.map(function(r){
+    return'<div class="row"><div><div class="nm">'+r.name+'</div><div class="mt">تعداد: '+fmt(r.qty)+' • فروش: '+fmt(r.rev)+' • هزینه: '+fmt(r.cost)+'</div></div><span class="bg '+(r.profit>=0?'bok':'blo')+'">'+fmt(r.profit)+'</span></div>';
+  }).join(''):'<div class="mt">فروشی در این دوره نیست</div>')+'</div>'+
+  '<div class="box"><h3>🏷️ سود هر واحد (فروش - خرید)</h3>'+S.products.map(function(p){
+    var u=(Number(p.sell)||0)-(Number(p.buy)||0);
+    var pc=(Number(p.sell)||0)>0?Math.round(u/Number(p.sell)*100):0;
+    return'<div class="row"><div><div class="nm">'+p.name+'</div><div class="mt">خرید: '+fmt(p.buy)+' • فروش: '+fmt(p.sell)+'</div></div><span class="bg '+(u>=0?'bok':'blo')+'">'+fmt(u)+' ('+fmt(pc)+'%)</span></div>';
+  }).join('')+'</div>';
+  openPanel('📈 سود و سرمایه',html);
+}
+window.mfProfit=function(){
+  if(!U||U.role!=='owner'){alert('این بخش فقط برای مالک است');return}
+  closeDrawer();renderProfit();
+};
+
+// ===== نقدی و چک =====
+function payRow(p){
+  var t=todayJD(),isO=U.role==='owner';
+  var isC=p.kind==='چکی';
+  var d=(isC&&p.status==='در انتظار')?pJD(p.date)-t:NaN;
+  var bd;
+  if(!isC)bd='<span class="bg bok">نقدی</span>';
+  else if(p.status==='در انتظار'){
+    if(isNaN(d))bd='<span class="bg bhi">بی‌تاریخ</span>';
+    else if(d<0)bd='<span class="bg blo">سررسید گذشته</span>';
+    else if(d<=7)bd='<span class="bg blo">'+fmt(d)+' روز مانده</span>';
+    else bd='<span class="bg bhi">'+fmt(d)+' روز مانده</span>';
+  }else bd='<span class="bg bok">'+p.status+'</span>';
+  var b='';
+  if(isC&&p.status==='در انتظار')b+='<button class="btn bs" style="width:auto;padding:4px 8px;font-size:11px" onclick="mfSet(\''+p.id+'\',\'وصول شد\')">✓ وصول شد</button> ';
+  if(isO)b+='<button class="btn br" style="width:auto;padding:4px 8px;font-size:11px" onclick="mfDel(\''+p.id+'\')">🗑️ حذف</button>';
+  var info=isC?'سررسید: '+(p.date||'-')+' • صاحب چک: '+(p.owner||'-')+' • بانک: '+(p.bank||'-')+' • گیرنده: '+(p.receiver||'-'):'تاریخ: '+(p.date||'-')+' • طرف حساب: '+(p.receiver||'-');
+  return'<div style="border:1px solid #eee;border-radius:10px;padding:10px;margin:8px 0"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fmt(p.amount)+' ت</b>'+bd+'</div><div class="mt">'+info+'</div>'+(p.note?'<div class="mt">بابت: '+p.note+'</div>':'')+(b?'<div style="margin-top:6px">'+b+'</div>':'')+'</div>';
+}
+function renderPay(){
+  var isO=U.role==='owner';
+  var al=alertsList();
+  var pend=PAY.filter(function(p){return p.kind==='چکی'&&p.status==='در انتظار'}).reduce(function(a,p){return a+p.amount},0);
+  var cash=PAY.filter(function(p){return p.kind==='نقدی'}).reduce(function(a,p){return a+p.amount},0);
+  var done=PAY.filter(function(p){return p.kind==='چکی'&&p.status==='وصول شد'}).reduce(function(a,p){return a+p.amount},0);
+  var alertHtml=al.length?al.map(function(a){
+    var p=a.p;
+    return'<div style="background:'+(a.d<0?'#ffebee':'#fff8e1')+';padding:8px;border-radius:8px;margin:6px 0"><div class="nm">'+(a.d<0?'⛔ سررسید گذشته':'⏰ نزدیک سررسید')+' — '+fmt(p.amount)+' ت</div><div class="mt">سررسید: '+p.date+' • صاحب چک: '+(p.owner||'-')+' • بانک: '+(p.bank||'-')+' • گیرنده: '+(p.receiver||'-')+'</div><div class="mt"><b>'+(a.d<0?fmt(-a.d)+' روز گذشته':fmt(a.d)+' روز مانده')+'</b></div></div>';
+  }).join(''):'<div class="mt">چک نزدیک سررسید نداریم ✅</div>';
+
+  var form=(isO||U.role==='buyer')?
+  '<div class="box"><h3>➕ ثبت پرداخت یا چک جدید</h3>'+
+  '<label>نوع پرداخت</label><select id="pyKind"><option>نقدی</option><option>چکی</option></select>'+
+  '<label>مبلغ (تومان)</label><input id="pyAmt" inputmode="numeric" oninput="this.value=window.mfEn(this.value)">'+
+  '<label>تاریخ (نقدی: تاریخ پرداخت / چکی: سررسید) مثل 1405/06/15</label><input id="pyDate" placeholder="1405/06/15" oninput="this.value=window.mfEn(this.value)">'+
+  '<div class="dgr"><div><label>صاحب چک</label><input id="pyOwner"></div><div><label>بانک صادرکننده</label><input id="pyBank"></div></div>'+
+  '<div class="dgr"><div><label>گیرنده چک</label><input id="pyRecv"></div><div><label>وضعیت چک</label><select id="pyStatus"><option>در انتظار</option><option>وصول شد</option><option>برگشت خورد</option></select></div></div>'+
+  '<label>بابت (کالا یا توضیح)</label><input id="pyNote">'+
+  '<button class="btn bs" onclick="mfAdd()">✅ ثبت</button></div>':'';
+
+  var html='<div class="grid">'+card('چک‌های در انتظار',fmt(pend)+' ت','a')+card('مجموع نقدی',fmt(cash)+' ت','p')+card('چک‌های وصول‌شده',fmt(done)+' ت')+card('هشدار سررسید',fmt(al.length)+' مورد')+'</div>'+
+  '<div class="box"><h3>⏰ هشدار چک‌ها (۷ روز مانده یا گذشته)</h3>'+alertHtml+'</div>'+form+
+  '<div class="box"><h3>📜 لیست نقدی و چک‌ها</h3>'+(PAY.length?PAY.map(payRow).join(''):'<div class="mt">چیزی ثبت نشده</div>')+'</div>';
+  openPanel('💳 نقدی و چک‌ها',html);
+  badge();
+}
+window.mfPay=function(){
+  if(!U||U.role==='seller'){alert('این بخش فقط برای مالک و مسئول خرید است');return}
+  closeDrawer();
+  renderPay();
+  loadPay(true).then(function(){if(document.getElementById('mfPanel'))renderPay()});
+};
+window.mfAdd=async function(){
+  var g=function(i){var e=document.getElementById(i);return e?e.value.trim():''};
+  var kind=g('pyKind');
+  var amt=Number(toEn(g('pyAmt')).replace(/,/g,''));
+  var date=toEn(g('pyDate'));
+  if(!amt){alert('مبلغ را وارد کن');return}
+  if(kind==='چکی'&&isNaN(pJD(date))){alert('تاریخ سررسید را مثل 1405/06/15 بنویس');return}
+  if(!navigator.onLine){alert('اینترنت وصل نیست');return}
+  var rec={id:'pay_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),kind:kind,amount:amt,pay_date:date,owner:g('pyOwner'),bank:g('pyBank'),receiver:g('pyRecv'),note:g('pyNote'),status:kind==='چکی'?g('pyStatus'):'پرداخت شده'};
+  try{
+    await rq('POST','f_payments','',[rec],'return=minimal');
+    await loadPay(true);renderPay();toast('✅ ثبت شد');
+  }catch(e){alert('ذخیره نشد:\n'+e.message)}
+};
+window.mfSet=async function(id,st){
+  if(!navigator.onLine){alert('اینترنت لازم است');return}
+  try{
+    await rq('PATCH','f_payments','?id=eq.'+encodeURIComponent(id),{status:st},'return=minimal');
+    await loadPay(true);renderPay();
+  }catch(e){alert(e.message)}
+};
+window.mfDel=async function(id){
+  if(!confirm('این مورد حذف شود؟'))return;
+  try{
+    await rq('DELETE','f_payments','?id=eq.'+encodeURIComponent(id),undefined,'return=minimal');
+    await loadPay(true);renderPay();
+  }catch(e){alert(e.message)}
+};
+
+// ===== ثبت قیمت خرید هر فروش (برای محاسبه دقیق سود) =====
+var _ss=window.submitSale;
+window.submitSale=function(){
+  var bm={};
+  CT.forEach(function(c){var p=S.products.find(function(x){return x.id===c.id});bm[c.id]=p?(Number(p.buy)||0):0});
+  var n0=S.sales.length;
+  _ss();
+  if(S.sales.length>n0){
+    var s=S.sales[S.sales.length-1];
+    (s.items||[]).forEach(function(it){if(it.b==null)it.b=bm[it.id]||0});
+    SD();
+  }
+};
+
+// ===== دکمه‌ها داخل منوی ☰ =====
+function addDrawerBtns(){
+  var d=document.getElementById('sideDrawer');
+  if(!d||document.getElementById('mfDrawerBox'))return;
+  var box=document.createElement('div');
+  box.id='mfDrawerBox';
+  box.style.cssText='display:flex;flex-direction:column;gap:8px;border-bottom:1px solid #eee;padding-bottom:10px';
+  box.innerHTML='<button class="btn bp" onclick="mfProfit()">📈 سود و سرمایه</button><button class="btn bp" style="background:#5e35b1" onclick="mfPay()">💳 نقدی و چک‌ها <span id="mfBadge"></span></button>';
+  d.insertBefore(box,d.children[1]||null);
+  badge();
+}
+addDrawerBtns();
+
+// هشدار چک‌ها و تازه‌سازی
+setTimeout(function(){
+  loadPay(true).then(function(){
+    if(U){var al=alertsList();if(al.length)toast('⏰ '+fmt(al.length)+' چک نزدیک سررسید یا گذشته دارید')}
+  });
+},3000);
+setInterval(function(){if(U)loadPay(true)},60000);
+})();
+  </script>
 </body></html>
