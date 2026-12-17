@@ -104,4 +104,54 @@ var KFIX='sb_publishable_RDfpwxqPJzjo0GOW_EOl5g_lGHhXPr3';
 akGet=function(){return KFIX};
 acSave=function(){try{localStorage.setItem('fn_sbkey',KFIX)}catch(e){}toast('✅ وصل شد');document.getElementById('acPanel').classList.add('hidden');apull(false)};
 try{localStorage.setItem('fn_sbkey',KFIX);var e=document.getElementById('acKey');if(e)e.value=KFIX;acStat();setTimeout(function(){apull(false)},1500)}catch(err){}
+</script>
+<style>
+  /* مخفی کردن دکمه‌های زشت و مزاحم روی کارت‌ها */
+  #acBtn, #sbPanel, #offPanel { display: none !important; }
+  div[style*="top:60px;left:10px"], div[style*="top:110px;left:10px"] { display: none !important; }
+  
+  /* نشانگر شیک و مرتب داخل نوار بالای صفحه */
+  .cloud-badge {
+    background: rgba(46, 125, 50, 0.35);
+    border: 1px solid #4caf50;
+    color: #b9f6ca;
+    padding: 4px 8px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: bold;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+  }
+</style>
+
+<script>
+(function(){
+  // حذف فیزیکی المان‌های اضافه قبلی
+  var old1 = document.querySelector('div[style*="top:60px;left:10px"]');
+  var old2 = document.querySelector('div[style*="top:110px;left:10px"]');
+  if(old1) old1.remove();
+  if(old2) old2.remove();
+
+  // اضافه کردن وضعیت سرور به نوار بالایی
+  var hdr = document.querySelector('.hdr');
+  if(hdr && !document.getElementById('cloudBadge')){
+    var wrap = document.createElement('div');
+    wrap.style.cssText = 'display:flex;align-items:center;gap:8px';
+    
+    var badge = document.createElement('span');
+    badge.id = 'cloudBadge';
+    badge.className = 'cloud-badge';
+    badge.innerHTML = '🟢 ابری فعال';
+    badge.onclick = function(){ apull(false); toast('🔄 در حال همگام‌سازی...'); };
+    
+    var outBtn = hdr.querySelector('.out');
+    if(outBtn){
+      hdr.insertBefore(badge, outBtn);
+    } else {
+      hdr.appendChild(badge);
+    }
+  }
+})();
 </script></body></html>
