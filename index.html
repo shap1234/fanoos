@@ -1161,4 +1161,345 @@ setTimeout(function(){
 setInterval(function(){if(U)loadPay(true)},60000);
 })();
   </script>
+<style>
+@media print{
+  body *{visibility:hidden!important}
+  #receiptPrint,#receiptPrint *{visibility:visible!important}
+  #receiptPrint{position:absolute;top:0;left:0;width:80mm;padding:6mm;font-family:Tahoma,sans-serif;font-size:12px;color:#000}
+  #receiptPrint table{width:100%;border-collapse:collapse}
+  #receiptPrint td,#receiptPrint th{border-bottom:1px dashed #999;padding:4px;text-align:right}
+}
+</style>
+
+<script>
+(function(){
+function addBtn(){
+  var d=document.getElementById('sideDrawer');
+  if(!d||document.getElementById('drawerPrintBtn'))return;
+  var box=document.createElement('div');
+  box.id='drawerPrintBtn';
+  box.style.cssText='display:flex;flex-direction:column;gap:8px;border-bottom:1px solid #eee;padding-bottom:10px';
+  box.innerHTML='<button class="btn bp" onclick="mfOpenPrint()">🧾 چاپ فاکتور / رسید</button>';
+  d.insertBefore(box,d.children[1]||null);
+}
+addBtn();setTimeout(addBtn,1000);
+
+window.fpOpen=function(title,html){
+  var old=document.getElementById('fpPanel');if(old)old.remove();
+  var o=document.createElement('div');
+  o.id='fpPanel';
+  o.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:#f4f5f9;z-index:900;overflow:auto;padding:12px 12px 40px';
+  o.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="color:#311b69;font-size:16px">'+title+'</b><button onclick="document.getElementById(\'fpPanel\').remove()" style="border:none;background:#311b69;color:#fff;border-radius:10px;padding:6px 12px">بستن ✕</button></div>'+html;
+  document.body.appendChild(o);
+};
+
+window.mfOpenPrint=function(){
+  try{document.getElementById('sideDrawer').classList.remove('active');document.getElementById('sideOverlay').classList.remove('active')}catch(e){}
+  if(!S.sales.length){alert('هنوز فروشی ثبت نشده');return}
+  var opts=S.sales.slice().reverse().slice(0,100).map(function(s){
+    return '<option value="'+s.id+'">'+fmt(s.total)+' ت • '+jal(s.date).display+' • '+(s.sn||'')+'</option>';
+  }).join('');
+  fpOpen('🧾 چاپ فاکتور',
+    '<div class="box">'+
+      '<h3>انتخاب فاکتور</h3>'+
+      '<label>فاکتور</label><select id="prSale" onchange="mfRenderReceipt()">'+opts+'</select>'+
+      '<label>نام مشتری </label><input id="prCustomer" placeholder="اختیاری" oninput="mfRenderReceipt()">'+
+      '<button class="btn bp" onclick="mfRenderReceipt();window.print()">🖨️ چاپ / ذخیره PDF</button>'+
+    '</div>'+
+    '<div class="box"><div id="receiptPrint"></div></div>'
+  );
+  mfRenderReceipt();
+};
+
+window.mfRenderReceipt=function(){
+  var sel=document.getElementById('prSale');if(!sel)return;
+  var s=S.sales.find(function(x){return x.id===sel.value});if(!s)return;
+  var cust=(document.getElementById('prCustomer')&&document.getElementById('prCustomer').value.trim())||s.customer||'مشتری';
+  var rows=(s.items||[]).map(function(i){
+    return '<tr><td>'+(i.n||i.name||'')+'</td><td>'+fmt(i.q!=null?i.q:i.qty)+'</td><td>'+fmt(i.p!=null?i.p:i.price)+'</td><td>'+fmt((i.q!=null?i.q:i.qty)*(i.p!=null?i.p:i.price))+'</td></tr>';
+  }).join('');
+  document.getElementById('receiptPrint').innerHTML=
+    '<div style="text-align:center;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:6px">'+
+      '<div style="font-size:16px;font-weight:bold">🏮 هایپر مارکت فانوس</div>'+
+      '<div>فاکتور فروش</div>'+
+    '</div>'+
+    '<div>تاریخ: '+jal(s.date).display+'</div>'+
+    '<div>مشتری: '+cust+'</div>'+
+    '<div>فروشنده: '+(s.sn||'')+'</div>'+
+    '<table style="margin-top:8px"><thead><tr><th>کالا</th><th>تعداد</th><th>قیمت</th><th>جمع</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+    '<div style="margin-top:8px;font-size:14px;font-weight:bold;text-align:left">جمع کل: '+fmt(s.total)+' تومان</div>'+
+    '<div style="margin-top:10px;font-size:10px;text-align:center">از خرید شما متشکریم</div>';
+};
+})();
+</script>
+<script>
+(function(){
+var SB='https://ztgcpqmdsymcijusgvkj.supabase.co';
+var KEY='sb_publishable_RDfpwxqPJzjo0GOW_EOl5g_lGHhXPr3';
+var BK='fn_barcodes_v2';
+var BC={};try{BC=JSON.parse(localStorage.getItem(BK)||'{}')}catch(e){}
+function saveBC(){localStorage.setItem(BK,JSON.stringify(BC))}
+
+function H(){return{apikey:KEY,'Content-Type':'application/json'}}
+async function bcLoad(){
+  try{
+    var r=await fetch(SB+'/rest/v1/f_products?select=id,barcode&limit=5000',{headers:H()});
+    if(!r.ok)return;
+    var rows=await r.json();
+    rows.forEach(function(x){if(x.barcode)BC[x.id]=x.barcode});
+    saveBC();
+  }catch(e){}
+}
+var oldAP=window.apull;
+window.apull=function(s){bcLoad();return oldAP(s)};
+bcLoad();
+
+function addBtn(){
+  var d=document.getElementById('sideDrawer');
+  if(!d||document.getElementById('drawerScanBtn'))return;
+  var box=document.createElement('div');
+  box.id='drawerScanBtn';
+  box.style.cssText='display:flex;flex-direction:column;gap:8px;border-bottom:1px solid #eee;padding-bottom:10px';
+  box.innerHTML='<button class="btn bp" style="background:#00897b" onclick="bcOpen()">📦 اسکن بارکد / کالای سریع</button>';
+  d.insertBefore(box,d.children[1]||null);
+}
+addBtn();setTimeout(addBtn,1000);
+
+window.bcOpen=function(){
+  var opts=S.products.map(function(p){return'<option value="'+p.id+'">'+p.name+'</option>'}).join('');
+  var old=document.getElementById('bcPanel');if(old)old.remove();
+  var o=document.createElement('div');
+  o.id='bcPanel';
+  o.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:#f4f5f9;z-index:900;overflow:auto;padding:12px 12px 40px';
+  o.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="color:#311b69;font-size:16px">📦 اسکن بارکد</b><button onclick="bcStop();document.getElementById(\'bcPanel\').remove()" style="border:none;background:#311b69;color:#fff;border-radius:10px;padding:6px 12px">بستن ✕</button></div>'+
+  '<div class="box"><h3>دوربین</h3><video id="bcVideo" style="width:100%;height:220px;background:#222;border-radius:10px" playsinline autoplay></video><div id="bcMsg" class="mt" style="margin-top:8px">روی دکمه شروع دوربین بزن.</div><button class="btn bs" onclick="bcStart()">📷 شروع اسکن</button><button class="btn bo" onclick="bcStop()">خاموش کردن دوربین</button></div>'+
+  '<div class="box"><h3>وارد کردن دستی کد</h3><label>کد بارکد</label><input id="bcCode" placeholder="مثلاً 123456789"><button class="btn bp" onclick="bcUse(document.getElementById(\'bcCode\').value)">افزودن به فاکتور</button></div>'+
+  '<div class="box"><h3>اختصاص بارکد به کالا</h3><label>کالا</label><select id="bcProd">'+opts+'</select><label>کد بارکد</label><input id="bcAssign" placeholder="کد روی بسته کالا"><button class="btn bs" onclick="bcSaveCode()">💾 ذخیره بارکد</button></div>';
+  document.body.appendChild(o);
+};
+
+window.bcStop=function(){
+  var v=document.getElementById('bcVideo');
+  if(v&&v.srcObject){v.srcObject.getTracks().forEach(function(t){t.stop()});v.srcObject=null}
+  window.bcRunning=false;
+};
+
+window.bcUse=function(code){
+  code=String(code||'').trim();if(!code){alert('کد را وارد کن');return}
+  var p=S.products.find(function(x){return x.barcode===code||BC[x.id]===code||x.id===code});
+  if(!p){alert('کالایی با این بارکد پیدا نشد. از پایین بارکد را به یک کالا اختصاص بده.');return}
+  var e=CT.find(function(c){return c.id===p.id});
+  if(e)e.q++;else CT.push({id:p.id,n:p.name,q:1,p:p.sell});
+  if(typeof renderCart==='function')renderCart();
+  toast('«'+p.name+'» به فاکتور اضافه شد');
+};
+
+window.bcSaveCode=async function(){
+  var pid=document.getElementById('bcProd').value;
+  var code=document.getElementById('bcAssign').value.trim();
+  if(!pid||!code){alert('کالا و کد را وارد کن');return}
+  BC[pid]=code;saveBC();
+  var p=S.products.find(function(x){return x.id===pid});if(p)p.barcode=code;
+  try{
+    await fetch(SB+'/rest/v1/f_products?id=eq.'+encodeURIComponent(pid),{
+      method:'PATCH',headers:H(),body:JSON.stringify({barcode:code})
+    });
+    toast('✅ بارکد ذخیره شد');
+  }catch(e){toast('💾 روی گوشی ذخیره شد')}
+};
+
+window.bcStart=async function(){
+  var msg=document.getElementById('bcMsg');
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg.innerHTML='❌ دوربین در این مرورگر در دسترس نیست. از وارد کردن دستی استفاده کن.';return}
+  try{
+    var stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    var v=document.getElementById('bcVideo');v.srcObject=stream;await v.play();
+    msg.innerHTML='دوربین روشن است...';
+    if(!('BarcodeDetector' in window)){
+      msg.innerHTML='⚠️ اسکن خودکار در این گوشی پشتیبانی نمیشود. کد را دستی وارد کن.';return;
+    }
+    var det=new BarcodeDetector({formats:['code_128','ean_13','ean_8','upc_a','qr_code']});
+    window.bcRunning=true;
+    async function loop(){
+      if(!window.bcRunning)return;
+      try{
+        var codes=await det.detect(v);
+        if(codes.length){bcStop();bcUse(codes[0].rawValue);return}
+      }catch(e){}
+      setTimeout(loop,500);
+    }
+    loop();
+  }catch(e){msg.innerHTML='❌ اجازه دوربین داده نشد یا خطا: '+e.message}
+};
+})();
+  </script>
+<script>
+(function(){
+var SB='https://ztgcpqmdsymcijusgvkj.supabase.co';
+var KEY='sb_publishable_RDfpwxqPJzjo0GOW_EOl5g_lGHhXPr3';
+var MAP={'۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9'};
+function en(s){return String(s||'').replace(/[۰-۹]/g,function(d){return MAP[d]})}
+function H(){return{apikey:KEY,'Content-Type':'application/json'}}
+function rid(){return Date.now()+'_'+Math.random().toString(36).slice(2,7)}
+var CR=[];try{CR=JSON.parse(localStorage.getItem('fn_credits')||'[]')}catch(e){}
+function saveCR(){localStorage.setItem('fn_credits',JSON.stringify(CR))}
+
+async function crLoad(){
+  if(!navigator.onLine)return;
+  try{
+    var r=await fetch(SB+'/rest/v1/f_credits?select=*&order=created_at.desc&limit=5000',{headers:H()});
+    if(!r.ok)return;
+    CR=await r.json();saveCR();
+    if(document.getElementById('crPanel'))crRender();
+  }catch(e){}
+}
+
+function addBtn(){
+  var d=document.getElementById('sideDrawer');
+  if(!d||document.getElementById('drawerCreditBtn'))return;
+  var box=document.createElement('div');
+  box.id='drawerCreditBtn';
+  box.style.cssText='display:flex;flex-direction:column;gap:8px;border-bottom:1px solid #eee;padding-bottom:10px';
+  box.innerHTML='<button class="btn bp" style="background:#ef6c00" onclick="mfNasiya()">💰 نسیه و طلب مشتریان</button>';
+  d.insertBefore(box,d.children[1]||null);
+}
+addBtn();setTimeout(addBtn,1000);
+
+function patchSaleFields(){
+  if(document.getElementById('mfSaleMeta'))return;
+  var first=document.querySelector('#mainArea .box');if(!first)return;
+  var div=document.createElement('div');div.className='box';div.id='mfSaleMeta';
+  div.innerHTML='<h3>💳 نوع پرداخت</h3><label>نام مشتری </label><input id="mfCustomer" placeholder="مثلاً مشتری ثابت"><label>نوع پرداخت</label><select id="mfPayType"><option>نقدی</option><option>نسیه</option></select>';
+  first.parentNode.insertBefore(div,first);
+}
+var oldSW=window.SW;
+window.SW=function(id){oldSW(id);if(id==='sale')setTimeout(patchSaleFields,0)};
+
+var oldSub=window.submitSale;
+window.submitSale=async function(){
+  var ci=document.getElementById('mfCustomer');
+  var pi=document.getElementById('mfPayType');
+  var cust=ci?ci.value.trim():'';
+  var pay=pi?pi.value:'نقدی';
+  if(pay==='نسیه'&&!cust){alert('برای فروش نسیه نام مشتری را بنویس');return}
+  window.__crMeta={customer:cust,pay_type:pay};
+  oldSub();
+  var s=S.sales[S.sales.length-1];
+  if(!s)return;
+  s.customer=cust;s.pay_type=pay;SD();
+  if(navigator.onLine){
+    try{
+      await fetch(SB+'/rest/v1/f_sales?id=eq.'+encodeURIComponent(s.id),{
+        method:'PATCH',headers:H(),body:JSON.stringify({customer:cust,pay_type:pay})
+      });
+    }catch(e){}
+  }
+  if(pay==='نسیه'){
+    var rec={id:'cr_'+rid(),customer:cust,phone:'',amount:Number(s.total)||0,kind:'طلب',note:'فروش نسیه',sale_id:s.id,credit_date:new Date().toISOString(),created_at:new Date().toISOString()};
+    CR.push(rec);saveCR();
+    if(navigator.onLine){
+      try{await fetch(SB+'/rest/v1/f_credits',{method:'POST',headers:H(),body:JSON.stringify([rec])})}catch(e){}
+    }
+  }
+  toast(pay==='نسیه'?'✅ فروش نسیه ثبت شد':'✅ فروش نقدی ثبت شد');
+};
+
+function balances(){
+  var m={};
+  CR.forEach(function(c){
+    var n=c.customer||' نامشخص';
+    if(!m[n])m[n]={name:n,req:0,paid:0};
+    var a=Number(c.amount)||0;
+    if(c.kind==='پرداخت')m[n].paid+=a;else m[n].req+=a;
+  });
+  return Object.keys(m).map(function(k){var x=m[k];x.bal=x.req-x.paid;return x}).sort(function(a,b){return b.bal-a.bal});
+}
+function crRender(){
+  var el=document.getElementById('crList');if(!el)return;
+  var b=balances();
+  var total=b.reduce(function(a,x){return a+x.bal},0);
+  document.getElementById('crTotal').textContent=fmt(total)+' تومان';
+  el.innerHTML=b.length?b.map(function(x){
+    return '<div class="row"><div><div class="nm">'+x.name+'</div><div class="mt">طلب: '+fmt(x.req)+' • پرداخت شده: '+fmt(x.paid)+'</div></div><div><span class="bg '+(x.bal>0?'blo':'bok')+'">'+fmt(x.bal)+' ت</span> <button class="btn bs" style="width:auto;padding:4px 8px;font-size:11px" onclick="mfCrPay(\''+x.name.replace(/'/g,'')+'\')">💵 وصول</button></div></div>';
+  }).join(''):'<div class="mt">طلبی ثبت نشده</div>';
+}
+
+window.mfNasiya=function(){
+  try{document.getElementById('sideDrawer').classList.remove('active');document.getElementById('sideOverlay').classList.remove('active')}catch(e){}
+  var old=document.getElementById('crPanel');if(old)old.remove();
+  var o=document.createElement('div');o.id='crPanel';
+  o.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:#f4f5f9;z-index:900;overflow:auto;padding:12px 12px 40px';
+  o.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="color:#311b69;font-size:16px">💰 نسیه و طلب مشتریان</b><button onclick="document.getElementById(\'crPanel\').remove()" style="border:none;background:#311b69;color:#fff;border-radius:10px;padding:6px 12px">بستن ✕</button></div>'+
+  '<div class="box"><h3>کل طلب </h3><div style="font-size:20px;font-weight:bold;color:#d32f2f" id="crTotal">۰ تومان</div></div>'+
+  '<div class="box"><h3>مانده每个 مشتری</h3><div id="crList"></div></div>'+
+  '<div class="box"><h3>ثبت پرداخت دریافتی</h3><label>نام مشتری</label><input id="cpName"><label>مبلغ پرداختی</label><input id="cpAmt" inputmode="numeric" oninput="this.value=window.en?window.en(this.value):this.value"><button class="btn bs" onclick="mfCrPay(document.getElementById(\'cpName\').value.trim(),document.getElementById(\'cpAmt\').value)">✅ ثبت وصول</button></div>';
+  document.body.appendChild(o);crRender();crLoad(true);
+};
+
+window.mfCrPay=async function(name,amt){
+  name=typeof name==='string'?name:'';
+  if(!name){alert('نام مشتری را وارد کن');return}
+  if(amt==null)amt=prompt('مبلغی که '+name+' پرداخت کرد چقدر است؟');
+  amt=Number(en(amt));if(!amt||amt<=0){alert('مبلغ درست وارد کن');return}
+  var rec={id:'cr_'+rid(),customer:name,phone:'',amount:amt,kind:'پرداخت',note:'وصول طلب',sale_id:'',credit_date:new Date().toISOString(),created_at:new Date().toISOString()};
+  CR.push(rec);saveCR();crRender();
+  if(navigator.onLine){
+    try{await fetch(SB+'/rest/v1/f_credits',{method:'POST',headers:H(),body:JSON.stringify([rec])})}catch(e){}
+  }
+  toast('✅ وصول ثبت شد');
+};
+
+crLoad(true);setInterval(function(){if(U)crLoad(true)},60000);
+})();
+</script>
+<script>
+(function(){
+function addBtn(){
+  var d=document.getElementById('sideDrawer');
+  if(!d||document.getElementById('drawerChartBtn'))return;
+  var box=document.createElement('div');
+  box.id='drawerChartBtn';
+  box.style.cssText='display:flex;flex-direction:column;gap:8px;border-bottom:1px solid #eee;padding-bottom:10px';
+  box.innerHTML='<button class="btn bp" style="background:#3949ab" onclick="mfChart()">📊 نمودار فروش ماهانه</button>';
+  d.insertBefore(box,d.children[1]||null);
+}
+addBtn();setTimeout(addBtn,1000);
+
+function splitYM(ym){
+  var a=String(ym||'').split('/');return{y:Number(a[0])||0,m:Number(a[1])||0}
+}
+function prevYM(ym,n){
+  var x=splitYM(ym),m=x.m,nn=x.y*12+(m-1)-n;
+  return Math.floor(nn/12)+'/'+((nn%12)+1);
+}
+function ymLabel(ym){
+  var x=splitYM(ym);return x.y+'/'+(x.m<10?'0'+x.m:x.m);
+}
+window.mfChart=function(){
+  var cur=jal(new Date().toISOString()).ym;
+  var months=[];
+  for(var i=11;i>=0;i--)months.push(prevYM(cur,i));
+  var sums={};months.forEach(function(m){sums[m]=0});
+  S.sales.forEach(function(s){
+    var ym=jal(s.date).ym;
+    if(sums[ym]!=null)sums[ym]+=Number(s.total)||0;
+  });
+  var max=Math.max(1,Math.max.apply(null,months.map(function(m){return sums[m]})));
+  var total=months.reduce(function(a,m){return a+sums[m]},0);
+  var best=months.slice().sort(function(a,b){return sums[b]-sums[a]})[0];
+  var avg=Math.round(total/12);
+  var rows=months.slice().reverse().map(function(m){
+    var w=Math.round(sums[m]/max*100);
+    return '<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between;font-size:12px"><b>'+ymLabel(m)+'</b><span>'+fmt(sums[m])+' ت</span></div><div class="bar" style="height:9px"><div class="barin" style="width:'+w+'%"></div></div></div>';
+  }).join('');
+  var old=document.getElementById('chPanel');if(old)old.remove();
+  var o=document.createElement('div');o.id='chPanel';
+  o.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:#f4f5f9;z-index:900;overflow:auto;padding:12px 12px 40px';
+  o.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="color:#311b69;font-size:16px">📊 نمودار فروش ۱۲ ماه اخیر</b><button onclick="document.getElementById(\'chPanel\').remove()" style="border:none;background:#311b69;color:#fff;border-radius:10px;padding:6px 12px">بستن ✕</button></div>'+
+  '<div class="grid"><div class="sc p"><small>جمع ۱۲ ماه</small><b>'+fmt(total)+' ت</b></div><div class="sc"><small>میانگین ماهانه</small><b>'+fmt(avg)+' ت</b></div><div class="sc"><small>بهترین ماه</small><b>'+ymLabel(best)+'</b></div><div class="sc"><small>فروش بهترین ماه</small><b>'+fmt(sums[best])+' ت</b></div></div>'+
+  '<div class="box"><h3>📈 فروش هر ماه</h3>'+rows+'</div>';
+  document.body.appendChild(o);
+};
+})();
+</script>
 </body></html>
