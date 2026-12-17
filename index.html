@@ -1502,4 +1502,137 @@ window.mfChart=function(){
 };
 })();
 </script>
+<script>
+(function(){
+var SB='https://ztgcpqmdsymcijusgvkj.supabase.co';
+var KEY='sb_publishable_RDfpwxqPJzjo0GOW_EOl5g_lGHhXPr3';
+var MAP={'۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9','٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9'};
+function en(s){return String(s==null?'':s).replace(/[۰-۹٠-٩]/g,function(d){return MAP[d]}).replace(/[^0-9]/g,'')}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function f(n){return (Number(n)||0).toLocaleString('fa-IR')}
+function H(p){var h={apikey:KEY,'Content-Type':'application/json'};if(p)h.Prefer=p;return h}
+function rid(){return 'cr_'+Date.now()+'_'+Math.random().toString(36).slice(2,7)}
+function readLocal(){try{return JSON.parse(localStorage.getItem('fn_credits')||'[]')}catch(e){return[]}}
+var CR=readLocal();
+function saveCR(){localStorage.setItem('fn_credits',JSON.stringify(CR))}
+function clean(r){return{id:r.id,customer:r.customer||'',phone:r.phone||'',amount:Number(r.amount)||0,kind:r.kind,note:r.note||'',sale_id:r.sale_id||'',credit_date:r.credit_date||r.created_at||'',created_at:r.created_at||new Date().toISOString()}}
+function norm(r){return{id:r.id,customer:r.customer||'',amount:Number(r.amount)||0,kind:r.kind||'طلب',note:r.note||'',sale_id:r.sale_id||'',created_at:r.created_at||''}}
+function crMsg(t){var e=document.getElementById('crMsg');if(e)e.textContent=t}
+
+async function upload(list){
+  if(!list.length)return;
+  var w=await fetch(SB+'/rest/v1/f_credits?on_conflict=id',{method:'POST',headers:H('resolution=merge-duplicates,return=minimal'),body:JSON.stringify(list.map(clean))});
+  if(!w.ok)throw new Error('کد '+w.status+' '+(await w.text()).slice(0,120));
+}
+async function sync(){
+  if(!navigator.onLine)throw new Error('اینترنت وصل نیست');
+  var r=await fetch(SB+'/rest/v1/f_credits?select=*&limit=5000',{headers:H()});
+  if(!r.ok)throw new Error('خواندن: کد '+r.status+' '+(await r.text()).slice(0,120));
+  var rows=await r.json();
+  var srv={};rows.forEach(function(x){srv[x.id]=1});
+  var missing=readLocal().filter(function(c){return !srv[c.id]});
+  await upload(missing);
+  CR=rows.map(norm).concat(missing.map(norm));
+  saveCR();
+}
+
+function balances(){
+  var m={};
+  CR.forEach(function(c){
+    var n=(c.customer||'نامشخص').trim();
+    if(!m[n])m[n]={name:n,req:0,paid:0};
+    var a=Number(c.amount)||0;
+    if(c.kind==='پرداخت')m[n].paid+=a;else m[n].req+=a;
+  });
+  return Object.keys(m).map(function(k){var x=m[k];x.bal=x.req-x.paid;return x}).sort(function(a,b){return b.bal-a.bal});
+}
+function renderList(){
+  var el=document.getElementById('crList');if(!el)return;
+  var b=balances();
+  var tot=b.reduce(function(a,x){return a+x.bal},0);
+  document.getElementById('crTotal').textContent=f(tot)+' تومان';
+  el.innerHTML=b.length?b.map(function(x){
+    return '<div class="row"><div><div class="nm">'+esc(x.name)+'</div><div class="mt">طلب: '+f(x.req)+' • پرداختی: '+f(x.paid)+'</div></div><div><span class="bg '+(x.bal>0?'blo':'bok')+'">'+f(x.bal)+' ت</span> <button class="btn bs" style="width:auto;padding:4px 8px;font-size:11px" data-n="'+esc(x.name)+'" onclick="window.crPick(this.dataset.n)">💵 وصول</button></div></div>';
+  }).join(''):'<div class="mt">طلبی ثبت نشده</div>';
+}
+
+window.crPick=function(name){
+  document.getElementById('cpName').value=name;
+  document.getElementById('cpKind').value='پرداخت';
+  var a=document.getElementById('cpAmt');a.focus();
+};
+
+window.crAdd=async function(){
+  var name=(document.getElementById('cpName').value||'').trim();
+  var amt=Number(en(document.getElementById('cpAmt').value));
+  var kind=document.getElementById('cpKind').value;
+  var note=(document.getElementById('cpNote').value||'').trim();
+  if(!name){crMsg('نام مشتری را بنویس');return}
+  if(!amt){crMsg('مبلغ را درست وارد کن');return}
+  var now=new Date().toISOString();
+  var rec={id:rid(),customer:name,phone:'',amount:amt,kind:kind,note:note,sale_id:'',credit_date:now,created_at:now};
+  CR.push(rec);saveCR();renderList();
+  document.getElementById('cpAmt').value='';
+  document.getElementById('cpNote').value='';
+  crMsg('⏳ ارسال به سرور...');
+  try{
+    await upload([rec]);
+    crMsg('✅ ثبت شد و روی سرور ذخیره شد');
+  }catch(e){
+    crMsg('💾 روی گوشی ثبت شد ولی سرور نپذیرفت: '+e.message+' (بعداً دوباره ارسال می‌شود)');
+  }
+};
+
+window.mfNasiya=function(){
+  try{document.getElementById('sideDrawer').classList.remove('active');document.getElementById('sideOverlay').classList.remove('active')}catch(e){}
+  var old=document.getElementById('crPanel');if(old)old.remove();
+  CR=readLocal();
+  var o=document.createElement('div');o.id='crPanel';
+  o.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:#f4f5f9;z-index:900;overflow:auto;padding:12px 12px 40px';
+  o.innerHTML=
+   '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="color:#311b69;font-size:16px">💰 نسیه و طلب مشتریان</b><button onclick="document.getElementById(\'crPanel\').remove()" style="border:none;background:#311b69;color:#fff;border-radius:10px;padding:6px 12px">بستن ✕</button></div>'+
+   '<div class="box"><h3>کل طلب از مشتریان</h3><div style="font-size:20px;font-weight:bold;color:#d32f2f" id="crTotal">۰ تومان</div></div>'+
+   '<div class="box"><h3>ثبت پرداخت یا طلب</h3>'+
+     '<label>نام مشتری</label><input id="cpName" type="text">'+
+     '<label>نوع</label><select id="cpKind"><option value="پرداخت">پرداخت (وصول طلب)</option><option value="طلب">طلب جدید (بدون فروش)</option></select>'+
+     '<label>مبلغ (تومان)</label><input id="cpAmt" type="text" inputmode="numeric">'+
+     '<label>بابت</label><input id="cpNote" type="text">'+
+     '<button class="btn bs" onclick="window.crAdd()">✅ ثبت</button>'+
+     '<div id="crMsg" class="mt" style="margin-top:6px"></div>'+
+   '</div>'+
+   '<div class="box"><h3>مانده هر مشتری</h3><div id="crList"></div></div>';
+  document.body.appendChild(o);
+  renderList();
+  sync().then(function(){renderList();crMsg('✅ با سرور همگام است')}).catch(function(e){crMsg('⚠️ همگام‌سازی نشد: '+e.message)});
+};
+})();
+</script>
+<script>
+(function(){
+var orig=window.print.bind(window);
+function printHtml(inner){
+  var f=document.createElement('iframe');
+  f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+  document.body.appendChild(f);
+  var d=f.contentDocument||f.contentWindow.document;
+  d.open();
+  d.write('<!DOCTYPE html><html dir="rtl"><head><meta charset="utf-8"><style>'+
+    '@page{size:80mm auto;margin:3mm}'+
+    'body{margin:0;font-family:Tahoma,sans-serif;font-size:12px;color:#000;width:74mm}'+
+    'table{width:100%;border-collapse:collapse}'+
+    'td,th{border-bottom:1px dashed #999;padding:3px;text-align:right}'+
+    '</style></head><body>'+inner+'</body></html>');
+  d.close();
+  setTimeout(function(){
+    try{f.contentWindow.focus();f.contentWindow.print()}catch(e){alert('چاپ انجام نشد: '+e.message)}
+    setTimeout(function(){f.remove()},4000);
+  },400);
+}
+window.print=function(){
+  var r=document.getElementById('receiptPrint');
+  if(r&&document.getElementById('fpPanel')){printHtml(r.innerHTML);return}
+  orig();
+};
+})();
+</script>
 </body></html>
