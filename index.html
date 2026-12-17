@@ -2315,4 +2315,481 @@ addBtns2();setTimeout(addBtns2,1500);
 var _l2=window.doLogin;window.doLogin=function(){_l2();setTimeout(addBtns2,200)};
 })();
 </script>
+<style>
+#histDrawerBtn{display:flex;flex-direction:column;gap:8px;border-bottom:1px solid #eee;padding-bottom:10px}
+#histPanel{position:fixed;top:0;left:0;right:0;bottom:0;background:#f4f5f9;z-index:900;overflow:auto;padding:12px 12px 40px}
+#histPanel .hp-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+#histPanel .hp-top b{color:#311b69;font-size:16px}
+#histPanel .hp-top button{border:none;background:#311b69;color:#fff;border-radius:10px;padding:6px 12px;font-size:13px}
+#histPanel .hp-card{background:#fff;border:1px solid #eee;border-radius:10px;padding:10px;margin:8px 0}
+#histPanel .hp-row{display:flex;justify-content:space-between;align-items:center}
+#histPanel .hp-nm{font-weight:bold;font-size:13px}
+#histPanel .hp-mt{font-size:11px;color:#888;margin-top:3px}
+#histPanel .hp-btns{margin-top:6px;display:flex;gap:6px}
+#histPanel .hp-btns button{border:none;padding:5px 10px;border-radius:6px;font-size:11px;cursor:pointer}
+#histPanel .hp-edit{background:#fff;color:#311b69;border:1px solid #311b69!important}
+#histPanel .hp-del{background:#ffebee;color:#d32f2f;border:1px solid #ffcdd2!important}
+#histPanel .hp-sel{width:100%;padding:10px;border:1.5px solid #ddd;border-radius:10px;font-size:14px;margin-bottom:10px}
+#histPanel .hp-chip{display:inline-block;padding:5px 14px;border-radius:20px;font-size:12px;font-weight:bold;border:1px solid #ddd;background:#fff;cursor:pointer;margin:4px}
+#histPanel .hp-chip.on{background:#311b69;color:#fff;border-color:#311b69}
+#histPanel .hp-badge{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:bold}
+#histPanel .hp-blo{background:#ffebee;color:#d32f2f}
+#histPanel .hp-bok{background:#e8f5e9;color:#2e7d32}
+#histPanel .hp-inp{width:100%;padding:9px;border:1.5px solid #ddd;border-radius:10px;font-size:14px;margin-bottom:8px}
+#histPanel .hp-label{display:block;font-size:12px;font-weight:bold;margin-bottom:4px;color:#444}
+#histPanel .hp-save{width:100%;padding:11px;border:none;border-radius:10px;font-size:14px;font-weight:bold;background:#2e7d32;color:#fff;cursor:pointer}
+#histPanel .hp-empty{text-align:center;padding:16px;color:#888;font-size:13px}
+</style>
+
+<script>
+(function(){
+var SB='https://ztgcpqmdsymcijusgvkj.supabase.co';
+var KEY='sb_publishable_RDfpwxqPJzjo0GOW_EOl5g_lGHhXPr3';
+var HP_TAG='hp_'+Date.now();
+
+function hpH(){return{apikey:KEY,'Content-Type':'application/json'}}
+function hpCloseDrawer(){try{var d=document.getElementById('sideDrawer'),o=document.getElementById('sideOverlay');if(d)d.classList.remove('active');if(o)o.classList.remove('active')}catch(e){}}
+function hpOpen(title,html){
+  var o=document.getElementById('histPanel');if(o)o.remove();
+  o=document.createElement('div');o.id='histPanel';
+  o.innerHTML='<div class="hp-top"><b>'+title+'</b><button onclick="var x=document.getElementById(\'histPanel\');if(x)x.remove()">بستن ✕</button></div>'+html;
+  document.body.appendChild(o);
+}
+function hpCard(title,body){
+  return'<div class="hp-card"><div style="font-weight:bold;color:#311b69;font-size:14px;margin-bottom:8px">'+title+'</div>'+body+'</div>';
+}
+
+// ===== تاریخچه =====
+window.hpHistory=function(){
+  if(!U){alert('اول وارد شو');return}
+  hpCloseDrawer();
+  var nS=S.sales.length,nB=S.purchases.length;
+  hpOpen('📜 تاریخچه فروش و خرید',
+    '<div style="display:flex;gap:8px;margin-bottom:10px">'+
+      '<div style="flex:1;background:#fff;border:1px solid #eee;border-radius:12px;padding:12px;text-align:center"><div style="font-size:11px;color:#888">فروش‌ها</div><div style="font-size:18px;font-weight:bold;color:#311b69">'+nS+'</div></div>'+
+      '<div style="flex:1;background:#fff;border:1px solid #eee;border-radius:12px;padding:12px;text-align:center"><div style="font-size:11px;color:#888">ورودی‌ها</div><div style="font-size:18px;font-weight:bold;color:#2e7d32">'+nB+'</div></div>'+
+    '</div>'+
+    '<div style="margin-bottom:8px"><span class="hp-chip on" id="hpTS" onclick="hpShow(\'sale\')">🧾 فروش‌ها</span><span class="hp-chip" id="hpTB" onclick="hpShow(\'buy\')">📥 ورودی‌ها</span></div>'+
+    '<div id="hpList"></div>');
+  hpShow('sale');
+};
+
+window.hpShow=function(type){
+  var ts=document.getElementById('hpTS'),tb=document.getElementById('hpTB');
+  if(ts)ts.classList.toggle('on',type==='sale');
+  if(tb)tb.classList.toggle('on',type==='buy');
+  var el=document.getElementById('hpList');if(!el)return;
+  if(type==='sale'){
+    var isO=U.role==='owner';
+    if(!S.sales.length){el.innerHTML='<div class="hp-empty">فروشی ثبت نشده</div>';return}
+    el.innerHTML=S.sales.slice().reverse().map(function(s){
+      var items=(s.items||[]).map(function(i){return(i.n||'')+' ×'+(i.q||i.qty)}).join('، ');
+      var badge='<span class="hp-badge '+(s.pay_type==='نسیه'?'hp-blo':'hp-bok')+'">'+(s.pay_type||'نقدی')+'</span>';
+      var btns='';
+      if(isO){
+        btns='<div class="hp-btns">'+
+          '<button class="hp-edit" onclick="hpEditSale(\''+s.id+'\')">✏️ اصلاح</button>'+
+          '<button class="hp-del" onclick="hpDelSale(\''+s.id+'\')">🗑️ حذف</button>'+
+        '</div>';
+      }
+      return'<div class="hp-card"><div class="hp-row"><b>'+fmt(s.total)+' تومان</b>'+badge+'</div><div class="hp-mt">'+(s.sn||'')+' • '+jal(s.date).display+'</div><div class="hp-mt">'+items+'</div>'+(s.customer?'<div class="hp-mt">مشتری: '+s.customer+'</div>':'')+btns+'</div>';
+    }).join('');
+  }else{
+    var isO2=U.role==='owner'||U.role==='buyer';
+    if(!S.purchases.length){el.innerHTML='<div class="hp-empty">ورودی ثبت نشده</div>';return}
+    el.innerHTML=S.purchases.slice().reverse().map(function(p){
+      var btns=isO2?'<div class="hp-btns"><button class="hp-del" onclick="hpDelBuy(\''+p.id+'\')">🗑️ حذف</button></div>':'';
+      return'<div class="hp-card"><div class="hp-row"><b>'+p.pn+' ×'+p.qty+'</b><span class="hp-badge hp-bok">+'+fmt(p.qty)+'</span></div><div class="hp-mt">'+(p.bn||'')+' • '+jal(p.date).display+(p.note?' • '+p.note:'')+'</div>'+btns+'</div>';
+    }).join('');
+  }
+};
+
+// ===== اصلاح فاکتور =====
+window.hpEditSale=function(id){
+  var s=S.sales.find(function(x){return x.id===id});if(!s)return;
+  var itemsHtml=(s.items||[]).map(function(i,idx){
+    return'<div style="display:flex;justify-content:space-between;align-items:center;background:#f8f7fc;padding:8px;border-radius:8px;margin-bottom:6px"><div><b>'+(i.n||i.name||'')+'</b><br><span style="color:#888">'+fmt(i.p||i.price)+' ت</span></div><div style="display:flex;align-items:center;gap:6px"><button onclick="hpItemQty(\''+id+'\','+idx+',-1)" style="width:28px;height:28px;border-radius:6px;border:1px solid #ddd;background:#fff;font-weight:bold">-</button><b>'+fmt(i.q||i.qty)+'</b><button onclick="hpItemQty(\''+id+'\','+idx+',1)" style="width:28px;height:28px;border-radius:6px;border:1px solid #ddd;background:#fff;font-weight:bold">+</button></div></div>';
+  }).join('');
+  hpOpen('✏️ اصلاح فاکتور',
+    '<div class="hp-card"><div style="font-weight:bold;color:#311b69;margin-bottom:8px">تغییر تعداد اقلام</div>'+itemsHtml+'</div>'+
+    '<div class="hp-card">'+
+      '<label class="hp-label">نوع پرداخت</label>'+
+      '<select class="hp-sel" id="hpPT"><option'+(s.pay_type!=='نسیه'?' selected':'')+'>نقدی</option><option'+(s.pay_type==='نسیه'?' selected':'')+'>نسیه</option></select>'+
+      '<label class="hp-label">نام مشتری</label>'+
+      '<input class="hp-inp" id="hpCU" value="'+(s.customer||'')+'">'+
+      '<button class="hp-save" onclick="hpSaveSale(\''+id+'\')">💾 ذخیره تغییرات</button>'+
+    '</div>');
+};
+
+window.hpItemQty=function(id,idx,d){
+  var s=S.sales.find(function(x){return x.id===id});if(!s||!s.items||!s.items[idx])return;
+  var old=s.items[idx].q;
+  s.items[idx].q+=d;
+  if(s.items[idx].q<1)s.items[idx].q=1;
+  var diff=s.items[idx].q-old;
+  var p=S.products.find(function(x){return x.id==(s.items[idx].id||s.items[idx].productId)});
+  if(p)p.stock-=diff;
+  s.total=s.items.reduce(function(a,i){return a+(i.q||i.qty||0)*(i.p||i.price||0)},0);
+  SD();
+  if(p&&navigator.onLine){fetch(SB+'/rest/v1/f_products?id=eq.'+encodeURIComponent(p.id),{method:'PATCH',headers:hpH(),body:JSON.stringify({stock:p.stock})}).catch(function(){})}
+  hpEditSale(id);
+};
+
+window.hpSaveSale=async function(id){
+  var s=S.sales.find(function(x){return x.id===id});if(!s)return;
+  var pt=document.getElementById('hpPT'),cu=document.getElementById('hpCU');
+  if(pt)s.pay_type=pt.value;
+  if(cu)s.customer=cu.value.trim();
+  s.total=s.items.reduce(function(a,i){return a+(i.q||i.qty||0)*(i.p||i.price||0)},0);
+  SD();
+  if(navigator.onLine){try{await fetch(SB+'/rest/v1/f_sales?id=eq.'+id,{method:'PATCH',headers:hpH(),body:JSON.stringify({total:s.total,pay_type:s.pay_type,customer:s.customer})})}catch(e){}}
+  hpHistory();toast('✅ اصلاح شد');
+};
+
+// ===== حذف فاکتور =====
+window.hpDelSale=async function(id){
+  if(!confirm('این فاکتور حذف شود؟ موجودی کالاها برمی‌گردد.'))return;
+  var s=S.sales.find(function(x){return x.id===id});if(!s)return;
+  (s.items||[]).forEach(function(it){
+    var p=S.products.find(function(x){return x.id==(it.id||it.productId)});
+    if(p){p.stock+=(Number(it.q)||Number(it.qty)||0);SD();if(navigator.onLine)fetch(SB+'/rest/v1/f_products?id=eq.'+encodeURIComponent(p.id),{method:'PATCH',headers:hpH(),body:JSON.stringify({stock:p.stock})}).catch(function(){})}
+  });
+  S.sales=S.sales.filter(function(x){return x.id!==id});SD();
+  if(navigator.onLine){try{await fetch(SB+'/rest/v1/f_sales?id=eq.'+id,{method:'DELETE',headers:{apikey:KEY,Prefer:'return=minimal'}})}catch(e){}}
+  hpShow('sale');toast('🗑️ فاکتور حذف شد');
+};
+
+// ===== حذف ورودی =====
+window.hpDelBuy=async function(id){
+  if(!confirm('این ورودی حذف شود؟ موجودی کالا کم می‌شود.'))return;
+  var q=S.purchases.find(function(x){return x.id===id});if(!q)return;
+  var p=S.products.find(function(x){return x.id==q.pid});
+  if(p){p.stock=Math.max(0,p.stock-(Number(q.qty)||0));SD();if(navigator.onLine)fetch(SB+'/rest/v1/f_products?id=eq.'+encodeURIComponent(p.id),{method:'PATCH',headers:hpH(),body:JSON.stringify({stock:p.stock})}).catch(function(){})}
+  S.purchases=S.purchases.filter(function(x){return x.id!==id});SD();
+  if(navigator.onLine){try{await fetch(SB+'/rest/v1/f_purchases?id=eq.'+id,{method:'DELETE',headers:{apikey:KEY,Prefer:'return=minimal'}})}catch(e){}}
+  hpShow('buy');toast('🗑️ ورودی حذف شد');
+};
+
+// ===== دکمه در منو =====
+function hpAddBtn(){
+  var d=document.getElementById('sideDrawer');if(!d)return;
+  var old=document.getElementById('histDrawerBtn');if(old)old.remove();
+  if(!U)return;
+  var box=document.createElement('div');box.id='histDrawerBtn';
+  var html='';
+  if(U.role==='owner'||U.role==='seller')html+='<button class="btn bp" style="background:#6a1b9a" onclick="hpHistory()">📜 تاریخچه فروش و خرید</button>';
+  if(!html)return;
+  box.innerHTML=html;
+  d.insertBefore(box,d.children[1]||null);
+}
+hpAddBtn();setTimeout(hpAddBtn,2000);
+var _oldLogin=window.doLogin;
+window.doLogin=function(){_oldLogin();setTimeout(hpAddBtn,300)};
+})();
+</script>
+<script>
+(function(){
+var SB='https://ztgcpqmdsymcijusgvkj.supabase.co';
+var KEY='sb_publishable_RDfpwxqPJzjo0GOW_EOl5g_lGHhXPr3';
+function H(j){var h={apikey:KEY};if(j)h['Content-Type']='application/json';return h}
+
+// همان حافظه بارکد بخش قبلی، تا بارکدهای ثبت‌شده اینجا هم شناخته شوند
+function loadMap(){try{return JSON.parse(localStorage.getItem('fn_bc_v3')||'{}')}catch(e){return{}}}
+
+function findByCode(code){
+  code=String(code||'').trim();
+  if(!code)return null;
+  var m=loadMap();
+  return (S.products||[]).find(function(x){
+    return (x.barcode&&String(x.barcode).trim()===code)||m[x.id]===code;
+  })||null;
+}
+
+var _rd=null;
+window.PB2_stop=function(){
+  try{if(_rd&&_rd.reset)_rd.reset()}catch(e){}
+  _rd=null;
+  var v=document.getElementById('pb2Video');
+  if(v&&v.srcObject){v.srcObject.getTracks().forEach(function(t){t.stop()});v.srcObject=null}
+};
+
+window.PB2_start=async function(){
+  var msg=document.getElementById('pb2Msg');
+  if(!msg)return;
+  if(location.protocol!=='https:'&&location.hostname!=='localhost'){
+    msg.innerHTML='❌ دوربین فقط روی لینک HTTPS کار می‌کند';return;
+  }
+  if(!window.ZXingBrowser){
+    msg.innerHTML='⏳ در حال بارگیری کتابخانه... چند ثانیه صبر کن و دوباره بزن';
+    if(!document.getElementById('zxingLib')){
+      var s=document.createElement('script');
+      s.id='zxingLib';
+      s.src='https://unpkg.com/@zxing/browser@0.1.5/umd/zxing-browser.min.js';
+      document.head.appendChild(s);
+    }
+    return;
+  }
+  try{
+    _rd=new ZXingBrowser.BrowserMultiFormatReader();
+    msg.innerHTML='📷 دوربین روشن است، بارکد را جلویش بگیر...';
+    _rd.decodeFromVideoDevice(undefined,'pb2Video',function(result){
+      if(result){
+        var code=result.getText();
+        PB2_stop();
+        var pn=document.getElementById('pb2Panel');if(pn)pn.remove();
+        PB2_use(code);
+      }
+    });
+  }catch(e){msg.innerHTML='❌ خطا: '+e.message+' (اجازه دوربین را بده)'}
+};
+
+window.PB2_use=function(code){
+  code=String(code||'').trim();
+  if(!code)return;
+  var p=findByCode(code);
+  if(p){
+    var sel=document.getElementById('buyP');
+    if(sel){
+      var exists=false;
+      for(var i=0;i<sel.options.length;i++){if(sel.options[i].value===p.id){exists=true;break}}
+      if(!exists){
+        var op=document.createElement('option');
+        op.value=p.id;op.textContent=p.name+' | موجودی: '+fmt(p.stock);
+        sel.appendChild(op);
+      }
+      sel.value=p.id;
+    }
+    toast('✅ «'+p.name+'» انتخاب شد — تعداد را وارد کن');
+    var q=document.getElementById('buyQ');
+    if(q){try{q.focus();q.select()}catch(e){}}
+  }else{
+    window.__pb2LastCode=code;
+    if(confirm('کالایی با این بارکد پیدا نشد.\nکد: '+code+'\n\nمی‌خواهی به‌عنوان کالای جدید ثبتش کنی؟')){
+      try{if(typeof showNewBuy==='function')showNewBuy()}catch(e){}
+      var nb=document.getElementById('nbN');
+      if(nb){try{nb.focus()}catch(e){}}
+      toast('کد ذخیره شد؛ بعد از ثبت کالای جدید، بارکد هم وصل می‌شود');
+    }
+  }
+};
+
+window.PB2_manual=function(){
+  var el=document.getElementById('pb2Code');
+  if(el&&el.value.trim()){
+    PB2_use(el.value);
+    el.value='';
+  }
+};
+
+window.PB2_open=function(){
+  try{
+    var d=document.getElementById('sideDrawer');if(d)d.classList.remove('active');
+    var o=document.getElementById('sideOverlay');if(o)o.classList.remove('active');
+  }catch(e){}
+  if(typeof U==='undefined'||!U){alert('اول وارد شو');return}
+  if(typeof S==='undefined'){alert('برنامه هنوز لود نشده، چند ثانیه بعد بزن');return}
+  var old=document.getElementById('pb2Panel');if(old)old.remove();
+  var p=document.createElement('div');
+  p.id='pb2Panel';
+  p.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:#f4f5f9;z-index:880;overflow:auto;padding:12px 12px 40px';
+  p.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="color:#311b69;font-size:16px">📷 اسکن بارکد ورودی</b><button onclick="PB2_stop();var x=document.getElementById(\'pb2Panel\');if(x)x.remove()" style="border:none;background:#311b69;color:#fff;border-radius:10px;padding:6px 12px">بستن ✕</button></div>'+
+  '<div class="box"><video id="pb2Video" style="width:100%;height:240px;background:#222;border-radius:10px" playsinline autoplay muted></video>'+
+  '<div id="pb2Msg" class="mt" style="margin-top:8px">روی «شروع اسکن» بزن تا دوربین روشن شود.</div>'+
+  '<div style="display:flex;gap:6px;margin-top:8px"><button class="btn bs" style="flex:1" onclick="PB2_start()">📷 شروع اسکن</button><button class="btn bo" style="flex:1" onclick="PB2_stop()">خاموش</button></div></div>'+
+  '<div class="box"><h3>⌨️ کد دستی</h3><input id="pb2Code" placeholder="کد بارکد را بنویس یا پیست کن"><button class="btn bp" onclick="PB2_manual()">انتخاب این کالا</button></div>';
+  document.body.appendChild(p);
+};
+
+// تزریق دکمه اسکن داخل تب ورودی
+function injectBtn(){
+  var boxes=document.querySelectorAll('#mainArea .box');
+  for(var i=0;i<boxes.length;i++){
+    var h=boxes[i].querySelector('h3');
+    if(h&&h.textContent.indexOf('ثبت ورودی')>=0){
+      if(!boxes[i].querySelector('.pb2Btn')){
+        var b=document.createElement('button');
+        b.className='btn pb2Btn';
+        b.style.cssText='background:#00897b;color:#fff;margin-bottom:8px';
+        b.innerHTML='📷 اسکن بارکد کالا';
+        b.onclick=function(){PB2_open()};
+        boxes[i].insertBefore(b,boxes[i].children[1]||null);
+      }
+      return;
+    }
+  }
+}
+setInterval(injectBtn,1200);
+})();
+  </script>
+<script>
+(function(){
+var SB='https://ztgcpqmdsymcijusgvkj.supabase.co';
+var KEY='sb_publishable_RDfpwxqPJzjo0GOW_EOl5g_lGHhXPr3';
+function H(j){var h={apikey:KEY};if(j)h['Content-Type']='application/json';return h}
+
+var _rd=null;
+function loadMap(){try{return JSON.parse(localStorage.getItem('fn_bc_v3')||'{}')}catch(e){return{}}}
+function saveMap(m){try{localStorage.setItem('fn_bc_v3',JSON.stringify(m))}catch(e){}}
+
+window.PB3_stop=function(){
+  try{if(_rd&&_rd.reset)_rd.reset()}catch(e){}
+  _rd=null;
+  var v=document.getElementById('pb3Video');
+  if(v&&v.srcObject){v.srcObject.getTracks().forEach(function(t){t.stop()});v.srcObject=null}
+};
+
+window.PB3_start=async function(){
+  var msg=document.getElementById('pb3Msg');
+  if(!msg)return;
+  if(location.protocol!=='https:'&&location.hostname!=='localhost'){
+    msg.innerHTML='❌ دوربین فقط روی لینک HTTPS کار می‌کند';return;
+  }
+  if(!window.ZXingBrowser){
+    msg.innerHTML='⏳ در حال بارگیری کتابخانه... چند ثانیه صبر کن و دوباره بزن';
+    if(!document.getElementById('zxingLib')){
+      var s=document.createElement('script');
+      s.id='zxingLib';
+      s.src='https://unpkg.com/@zxing/browser@0.1.5/umd/zxing-browser.min.js';
+      document.head.appendChild(s);
+    }
+    return;
+  }
+  try{
+    _rd=new ZXingBrowser.BrowserMultiFormatReader();
+    msg.innerHTML='📷 دوربین روشن است، بارکد را جلویش بگیر...';
+    _rd.decodeFromVideoDevice(undefined,'pb3Video',function(result){
+      if(result){
+        var code=result.getText();
+        PB3_stop();
+        var box=document.getElementById('pb3BarcodeVal');
+        if(box)box.value=code;
+        var pn=document.getElementById('pb3Panel');if(pn)pn.remove();
+        toast('✅ بارکد گرفته شد: '+code);
+        var nn=document.getElementById('nbN');
+        if(nn){try{nn.focus()}catch(e){}}
+      }
+    });
+  }catch(e){msg.innerHTML='❌ خطا: '+e.message+' (اجازه دوربین را بده)'}
+};
+
+window.PB3_open=function(){
+  try{
+    var d=document.getElementById('sideDrawer');if(d)d.classList.remove('active');
+    var o=document.getElementById('sideOverlay');if(o)o.classList.remove('active');
+  }catch(e){}
+  if(typeof U==='undefined'||!U){alert('اول وارد شو');return}
+  var old=document.getElementById('pb3Panel');if(old)old.remove();
+  var p=document.createElement('div');
+  p.id='pb3Panel';
+  p.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:#f4f5f9;z-index:880;overflow:auto;padding:12px 12px 40px';
+  p.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="color:#311b69;font-size:16px">📷 اسکن بارکد کالای جدید</b><button onclick="PB3_stop();var x=document.getElementById(\'pb3Panel\');if(x)x.remove()" style="border:none;background:#311b69;color:#fff;border-radius:10px;padding:6px 12px">بستن ✕</button></div>'+
+  '<div class="box"><video id="pb3Video" style="width:100%;height:240px;background:#222;border-radius:10px" playsinline autoplay muted></video>'+
+  '<div id="pb3Msg" class="mt" style="margin-top:8px">بارکد را اسکن کن تا در فرم کالای جدید ذخیره شود.</div>'+
+  '<div style="display:flex;gap:6px;margin-top:8px"><button class="btn bs" style="flex:1" onclick="PB3_start()">📷 شروع اسکن</button><button class="btn bo" style="flex:1" onclick="PB3_stop()">خاموش</button></div></div>';
+  document.body.appendChild(p);
+};
+
+// کالای جدید ثبت شد → بارکد را وصل کن
+function bindNewBuy(){
+  var orig=window.saveNewBuy;
+  if(typeof orig!=='function'||orig.__pb3)return;
+  var wrapped=function(){
+    // کد بارکد در انتظار یا از کادر فرم
+    var code='';
+    var pend=window.__pb2LastCode;
+    var bx=document.getElementById('pb3BarcodeVal');
+    if(bx&&bx.value.trim())code=bx.value.trim();
+    else if(pend)code=pend;
+    orig();
+    try{
+      if(code&&S.products.length){
+        var p=S.products[0]; // تازه‌ترین کالا اول لیست است
+        p.barcode=code;
+        var m=loadMap();m[p.id]=code;saveMap(m);
+        window.__pb2LastCode='';
+        if(navigator.onLine){
+          fetch(SB+'/rest/v1/f_products?id=eq.'+encodeURIComponent(p.id),{
+            method:'PATCH',headers:H(true),body:JSON.stringify({barcode:code})
+          }).catch(function(){});
+        }
+        toast('🏷️ بارکد به «'+p.name+'» وصل شد');
+      }
+    }catch(e){}
+  };
+  wrapped.__pb3=true;
+  window.saveNewBuy=wrapped;
+}
+bindNewBuy();
+setInterval(bindNewBuy,1200);
+
+// تزریق کادر بارکد و دکمه اسکن داخل فرم «کالای جدید»
+function injectNewBuy(){
+  var frm=document.getElementById('nbForm');
+  if(!frm||frm.querySelector('.pb3Btn'))return;
+  var div=document.createElement('div');
+  div.style.cssText='border:1px dashed #00897b;border-radius:10px;padding:8px;margin:8px 0';
+  div.innerHTML='<label style="color:#00897b">🏷️ بارکد کالای جدید (اختیاری)</label>'+
+  '<div style="display:flex;gap:6px"><input id="pb3BarcodeVal" placeholder="اسکن کن یا دستی بنویس" style="flex:1">'+
+  '<button class="btn pb3Btn" style="width:auto;background:#00897b;color:#fff;padding:8px 10px" onclick="PB3_open()">📷</button></div>';
+  var first=frm.querySelector('input');
+  if(first)frm.insertBefore(div,first);else frm.appendChild(div);
+}
+setInterval(injectNewBuy,1200);
+
+// ویرایش بارکد کالای موجود (فقط مالک) — دکمه در تب کالاها
+window.PB4_editBarcode=function(pid){
+  var p=S.products.find(function(x){return x.id===pid});
+  if(!p)return;
+  var m=loadMap();
+  var old=document.getElementById('pb4Modal');if(old)old.remove();
+  var md=document.createElement('div');md.id='pb4Modal';
+  md.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:975;display:flex;align-items:center;justify-content:center;padding:16px';
+  md.innerHTML='<div style="background:#fff;border-radius:16px;padding:16px;width:100%;max-width:380px"><b style="color:#311b69">🏷️ بارکد «'+p.name+'»</b><div style="margin-top:10px">'+
+  '<label>کد بارکد</label><input id="pb4Code" value="'+(p.barcode||m[pid]||'')+'" placeholder="اسکن یا دستی">'+
+  '<button class="btn bs" onclick="PB4_save(\''+pid+'\')">💾 ذخیره</button>'+
+  '<button class="btn bo" onclick="var e=document.getElementById(\'pb4Modal\');if(e)e.remove()">انصراف</button></div></div>';
+  document.body.appendChild(md);
+};
+window.PB4_save=async function(pid){
+  var code=(document.getElementById('pb4Code').value||'').trim();
+  var p=S.products.find(function(x){return x.id===pid});
+  if(!p)return;
+  p.barcode=code;
+  var m=loadMap();
+  if(code)m[pid]=code;else delete m[pid];
+  saveMap(m);
+  SD();
+  var e=document.getElementById('pb4Modal');if(e)e.remove();
+  if(navigator.onLine){
+    try{
+      var r=await fetch(SB+'/rest/v1/f_products?id=eq.'+encodeURIComponent(pid),{
+        method:'PATCH',headers:H(true),body:JSON.stringify({barcode:code})
+      });
+      toast(r.ok?'✅ بارکد ذخیره و همگام شد':'💾 روی گوشی ذخیره شد');
+    }catch(ex){toast('💾 روی گوشی ذخیره شد')}
+  }else toast('💾 روی گوشی ذخیره شد');
+  try{var b=document.querySelector('.nav button.on');if(b&&U)SW(b.dataset.tab)}catch(x){}
+};
+
+// تزریق دکمه بارکد در ردیف هر کالا (مالک)
+function injectRowBtns(){
+  if(typeof U==='undefined'||!U||U.role!=='owner')return;
+  document.querySelectorAll('#inventoryList .item, #mainArea .item').forEach(function(row){
+    if(row.querySelector('.pb4Btn'))return;
+    var b=row.querySelector('b');
+    if(!b)return;
+    var p=S.products.find(function(x){return x.name===b.textContent});
+    if(!p)return;
+    var btn=document.createElement('button');
+    btn.className='btn pb4Btn';
+    btn.style.cssText='width:auto;padding:3px 7px;font-size:10px;background:#5d4037;color:#fff;border-radius:8px';
+    btn.textContent='🏷️';
+    btn.title='بارکد';
+    btn.onclick=function(e){e.stopPropagation();PB4_editBarcode(p.id)};
+    row.appendChild(btn);
+  });
+}
+setInterval(injectRowBtns,1500);
+})();
+</script>
 </body></html>
