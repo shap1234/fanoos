@@ -3017,4 +3017,288 @@ var _bn=BN;
 BN=function(){_bn();removeScanBtn()};
 })();
 </script>
+<style>
+/* حذف کامل تمام دکمه‌های اسکن قدیمی از صفحه ورودی */
+.bcInBuy,.scanInSaleBtn,.bcInBuy2{display:none!important}
+</style>
+
+<script src="https://unpkg.com/@zxing/browser@0.1.5/umd/zxing-browser.min.js"></script>
+<script>
+(function(){
+var SB='https://ztgcpqmdsymcijusgvkj.supabase.co';
+var KEY='sb_publishable_RDfpwxqPJzjo0GOW_EOl5g_lGHhXPr3';
+var MAP={'۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9'};
+function toEn(s){return String(s||'').replace(/[۰-۹]/g,function(d){return MAP[d]})}
+function SH(){return{apikey:KEY,'Content-Type':'application/json'}}
+
+// === ذخیره و دریافت بارکدها ===
+var BK='fn_bc_v4';
+function bcMap(){try{return JSON.parse(localStorage.getItem(BK)||'{}')}catch(e){return{}}}
+function bcSave(m){try{localStorage.setItem(BK,JSON.stringify(m))}catch(e){}}
+
+async function bcPull(){
+  if(!navigator.onLine)return;
+  try{
+    var r=await fetch(SB+'/rest/v1/f_products?select=id,barcode&limit=5000',{headers:SH()});
+    if(!r.ok)return;
+    var rows=await r.json(),m=bcMap(),ch=false;
+    rows.forEach(function(x){
+      if(x.barcode){
+        var c=String(x.barcode).trim();
+        if(m[x.id]!==c){m[x.id]=c;ch=true}
+        var p=S.products.find(function(p){return p.id===x.id});
+        if(p&&p.barcode!==c){p.barcode=c;ch=true}
+      }
+    });
+    if(ch){bcSave(m);SD()}
+  }catch(e){}
+}
+bcPull();setInterval(bcPull,30000);
+
+function bcFind(code){
+  code=String(code||'').trim();if(!code)return null;
+  var m=bcMap();
+  return S.products.find(function(x){
+    return(x.barcode&&String(x.barcode).trim()===code)||m[x.id]===code||x.id===code;
+  })||null;
+}
+
+// === اسکنر مشترک ===
+var _reader=null;
+function stopScan(){
+  try{if(_reader&&_reader.reset)_reader.reset()}catch(e){}
+  _reader=null;
+  var v=document.getElementById('bcVideo');
+  if(v&&v.srcObject){v.srcObject.getTracks().forEach(function(t){t.stop()});v.srcObject=null}
+}
+function startScan(){
+  var msg=document.getElementById('bcMsg');
+  if(location.protocol!=='https:'&&location.hostname!=='localhost'){msg.innerHTML='❌ فقط روی HTTPS';return}
+  if(!window.ZXingBrowser){msg.innerHTML='⏳ لود نشده، دوباره بزن';return}
+  try{
+    _reader=new ZXingBrowser.BrowserMultiFormatReader();
+    msg.innerHTML='📷 دوربین روشن...';
+    _reader.decodeFromVideoDevice(undefined,'bcVideo',function(result,err){
+      if(result){stopScan();bcPick(result.getText())}
+    });
+  }catch(e){msg.innerHTML='❌ '+e.message}
+}
+
+// === پنجره اسکنر (مشترک بین ورودی و کالاها) ===
+function openScanPanel(mode){
+  // mode: 'buy' = صفحه ورودی | 'inv' = صفحه کالاها
+  bcPull();
+  var old=document.getElementById('bcScanPanel');
+  if(old){stopScan();old.remove()}
+  var title=mode==='buy'?'📷 اسکن بارکد ورودی':'📷 اسکن بارکد کالا';
+  var hint=mode==='buy'?'بارکد کالا را اسکن کن، کالا خودکار انتخاب می‌شود.':'بارکد کالا را اسکن کن، کالا پیدا و بارکدش ذخیره می‌شود.';
+
+  var prodOpts=S.products.map(function(p){
+    var m=bcMap(),cur=p.barcode||m[p.id]||'';
+    return'<option value="'+p.id+'">'+p.name+(cur?' [کد: '+cur+']':'')+'</option>';
+  }).join('');
+
+  var o=document.createElement('div');
+  o.id='bcScanPanel';
+  o.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:#f4f5f9;z-index:950;overflow:auto;padding:12px 12px 40px';
+  o.innerHTML=
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">'+
+      '<b style="color:#311b69;font-size:16px">'+title+'</b>'+
+      '<button onclick="stopScan();var x=document.getElementById(\'bcScanPanel\');if(x)x.remove()" style="border:none;background:#311b69;color:#fff;border-radius:10px;padding:6px 12px">بستن ✕</button>'+
+    '</div>'+
+    '<div style="background:#e8f5e9;padding:8px;border-radius:8px;font-size:12px;color:#2e7d32;margin-bottom:10px">'+hint+'</div>'+
+
+    // بخش دوربین
+    '<div style="background:#fff;border:1px solid #eee;border-radius:14px;padding:14px;margin-bottom:12px">'+
+      '<h3 style="margin:0 0 10px;color:#311b69;font-size:14px">📷 دوربین</h3>'+
+      '<video id="bcVideo" style="width:100%;height:220px;background:#222;border-radius:10px;object-fit:cover" playsinline autoplay muted></video>'+
+      '<div id="bcMsg" style="font-size:12px;color:#666;margin-top:8px">روی «شروع» بزن.</div>'+
+      '<div style="display:flex;gap:6px;margin-top:8px">'+
+        '<button style="flex:1;padding:11px;border:none;border-radius:10px;font-size:14px;font-weight:bold;background:#00897b;color:#fff;cursor:pointer" onclick="startScan()">📷 شروع</button>'+
+        '<button style="flex:1;padding:11px;border:none;border-radius:10px;font-size:14px;font-weight:bold;background:#eee;color:#333;cursor:pointer" onclick="stopScan()">خاموش</button>'+
+      '</div>'+
+    '</div>'+
+
+    // بخش وارد کردن دستی
+    '<div style="background:#fff;border:1px solid #eee;border-radius:14px;padding:14px;margin-bottom:12px">'+
+      '<h3 style="margin:0 0 10px;color:#311b69;font-size:14px">⌨️ کد دستی</h3>'+
+      '<input id="bcCodeIn" style="width:100%;padding:10px;border:1.5px solid #ddd;border-radius:10px;font-size:14px;margin-bottom:8px" placeholder="کد بارکد">'+
+      '<button style="width:100%;padding:11px;border:none;border-radius:10px;font-size:14px;font-weight:bold;background:#5e35b1;color:#fff;cursor:pointer" onclick="bcManualPick()">🔍 جستجو</button>'+
+    '</div>'+
+
+    // بخش اختصاص بارکد
+    '<div style="background:#fff;border:1px solid #eee;border-radius:14px;padding:14px">'+
+      '<h3 style="margin:0 0 10px;color:#311b69;font-size:14px">🏷️ اختصاص بارکد به کالا</h3>'+
+      '<div style="font-size:12px;color:#888;margin-bottom:8px">یک بار برای هر کالا ثبت کن.</div>'+
+      '<select id="bcProdSel" style="width:100%;padding:10px;border:1.5px solid #ddd;border-radius:10px;font-size:14px;margin-bottom:8px">'+prodOpts+'</select>'+
+      '<input id="bcAssignIn" style="width:100%;padding:10px;border:1.5px solid #ddd;border-radius:10px;font-size:14px;margin-bottom:8px" placeholder="کد روی بسته">'+
+      '<button style="width:100%;padding:11px;border:none;border-radius:10px;font-size:14px;font-weight:bold;background:#2e7d32;color:#fff;cursor:pointer" onclick="bcSaveAssign()">💾 ذخیره بارکد</button>'+
+    '</div>';
+  document.body.appendChild(o);
+  window._bcMode=mode;
+}
+
+// === انتخاب کالا بعد از اسکن ===
+function bcPick(code){
+  var p=bcFind(code);
+  var panel=document.getElementById('bcScanPanel');
+  var mode=window._bcMode||'buy';
+  if(!p){
+    if(confirm('کالایی با این کد نیست. کالای جدید بسازیم؟')){
+      if(panel)panel.remove();
+      SW('buy');
+      setTimeout(function(){
+        var b=document.getElementById('nbName');if(b)b.focus();
+        toast('📦 کد '+code+' را یادداشت کن');
+      },300);
+    }else if(panel){panel.remove()}
+    return;
+  }
+  if(panel)panel.remove();
+
+  if(mode==='buy'){
+    // رفتن به صفحه ورودی و انتخاب کالا
+    SW('buy');
+    setTimeout(function(){
+      var sel=document.getElementById('buyP');
+      if(sel)sel.value=p.id;
+      var q=document.getElementById('buyQ');if(q)q.value='10';
+      var pr=document.getElementById('buyPr');if(pr)pr.value=p.buy||'';
+      var nt=document.getElementById('buyNote');if(nt)nt.focus();
+      toast('✅ «'+p.name+'» انتخاب شد. تعداد و قیمت را بنویس.');
+    },300);
+  }else{
+    // رفتن به صفحه کالاها و پرکردن فرم
+    SW('inv');
+    setTimeout(function(){
+      var q=document.getElementById('npStock');if(q)q.focus();
+      toast('✅ «'+p.name+'» پیدا شد. موجودی را اصلاح کن.');
+    },300);
+  }
+}
+
+window.bcManualPick=function(){
+  var code=document.getElementById('bcCodeIn').value.trim();
+  if(!code){alert('کد را بنویس');return}
+  bcPick(code);
+};
+
+// === ذخیره بارکد ===
+window.bcSaveAssign=async function(){
+  var sel=document.getElementById('bcProdSel'),cd=document.getElementById('bcAssignIn');
+  if(!sel||!cd)return;
+  var pid=sel.value,code=cd.value.trim();
+  if(!code){alert('کد را بنویس');return}
+  var p=S.products.find(function(x){return x.id===pid});
+  if(!p){alert('کالا پیدا نشد');return}
+  p.barcode=code;
+  var m=bcMap();m[pid]=code;bcSave(m);
+  SD();
+  if(navigator.onLine){
+    try{
+      var r=await fetch(SB+'/rest/v1/f_products?id=eq.'+encodeURIComponent(pid),{method:'PATCH',headers:SH(),body:JSON.stringify({barcode:code})});
+      if(r.ok)toast('✅ بارکد ذخیره شد');
+      else toast('💾 روی گوشی ذخیره شد');
+    }catch(e){toast('💾 روی گوشی ذخیره شد')}
+  }else toast('💾 روی گوشی ذخیره شد');
+  cd.value='';
+};
+
+// === حذف تمام دکمه‌های اسکن قدیمی ===
+function killOldBtns(){
+  // دکمه‌های داخل صفحه
+  document.querySelectorAll('.bcInBuy,.scanInSaleBtn,.bcInBuy2').forEach(function(b){b.remove()});
+  // دکمه‌های داخل منو
+  ['bc2DrawerBtn','bc3DrawerBtn','drawerScanBtn','drawerScanBtnV3','drawerScanBtnV4','drawerManageBtn','bcDrawerBtn'].forEach(function(id){
+    var b=document.getElementById(id);if(b)b.remove();
+  });
+  // پنجره‌های اسکنر قدیمی
+  ['bcPanel','bc2Panel','bc3Panel','bcScanPanel'].forEach(function(id){
+    var b=document.getElementById(id);if(b)b.remove();
+  });
+}
+
+// === دکمه‌های جدید تمیز ===
+function addCleanBtns(){
+  killOldBtns();
+  if(!U)return;
+
+  // ۱. دکمه داخل تب ورودی
+  var buyTab=document.getElementById('tab-buy')||document.getElementById('tab-purchase');
+  if(buyTab){
+    var boxes=buyTab.querySelectorAll('.box');
+    for(var i=0;i<boxes.length;i++){
+      var h=boxes[i].querySelector('h3');
+      if(h&&(h.textContent.indexOf('ورودی')>=0||h.textContent.indexOf('ثبت')>=0)){
+        if(!boxes[i].querySelector('.bcCleanBtn')){
+          var btn=document.createElement('button');
+          btn.className='bcCleanBtn';
+          btn.style.cssText='width:100%;padding:11px;border:none;border-radius:10px;font-size:14px;font-weight:bold;background:#00897b;color:#fff;cursor:pointer;margin-bottom:10px';
+          btn.innerHTML='📷 اسکن بارکد کالا';
+          btn.onclick=function(){openScanPanel('buy')};
+          boxes[i].insertBefore(btn,boxes[i].children[1]||null);
+        }
+        break;
+      }
+    }
+  }
+
+  // ۲. دکمه داخل تب کالاها
+  var invTab=document.getElementById('tab-inv')||document.getElementById('tab-inventory');
+  if(invTab){
+    var boxes2=invTab.querySelectorAll('.box');
+    for(var j=0;j<boxes2.length;j++){
+      var h2=boxes2[j].querySelector('h3');
+      if(h2&&(h2.textContent.indexOf('موجودی')>=0||h2.textContent.indexOf('کالا')>=0)){
+        if(!boxes2[j].querySelector('.bcCleanBtn2')){
+          var btn2=document.createElement('button');
+          btn2.className='bcCleanBtn2';
+          btn2.style.cssText='width:100%;padding:11px;border:none;border-radius:10px;font-size:14px;font-weight:bold;background:#5e35b1;color:#fff;cursor:pointer;margin-bottom:10px';
+          btn2.innerHTML='📷 اسکن بارکد کالا';
+          btn2.onclick=function(){openScanPanel('inv')};
+          boxes2[j].insertBefore(btn2,boxes2[j].children[1]||null);
+        }
+        break;
+      }
+    }
+  }
+
+  // ۳. دکمه‌های منو (مالک و خریدار)
+  var d=document.getElementById('sideDrawer');
+  if(d){
+    var oldBox=document.getElementById('bcCleanDrawer');
+    if(oldBox)oldBox.remove();
+    var box=document.createElement('div');
+    box.id='bcCleanDrawer';
+    box.style.cssText='display:flex;flex-direction:column;gap:8px;border-bottom:1px solid #eee;padding-bottom:10px';
+    var html='';
+    if(U.role==='owner'||U.role==='buyer')html+='<button class="btn bp" style="background:#00897b" onclick="openScanPanel(\'buy\')">📷 اسکن بارکد ورودی</button>';
+    if(U.role==='owner')html+='<button class="btn bp" style="background:#5e35b1" onclick="openScanPanel(\'inv\')">📷 اسکن بارکد کالا</button>';
+    if(html){box.innerHTML=html;d.insertBefore(box,d.children[1]||null)}
+  }
+}
+
+// نظارت بر تغییرات صفحه
+var _oldSW=window.SW;
+window.SW=function(id){
+  _oldSW(id);
+  killOldBtns();
+  setTimeout(addCleanBtns,50);
+};
+
+// شروع
+addCleanBtns();
+setTimeout(addCleanBtns,2000);
+setTimeout(killOldBtns,1000);
+setTimeout(killOldBtns,2000);
+setTimeout(killOldBtns,3000);
+
+var _oldL=window.doLogin;
+window.doLogin=function(){
+  _oldL();
+  setTimeout(killOldBtns,200);
+  setTimeout(addCleanBtns,400);
+};
+})();
+</script>
 </body></html>
