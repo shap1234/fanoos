@@ -2094,4 +2094,225 @@ addDrawerBtns();
 var _oldL=window.doLogin;window.doLogin=function(){_oldL();setTimeout(addDrawerBtns,150)};
 })();
     </script>
+<style>
+@media print{body>*:not(#printOnly){display:none!important}#printOnly{display:block!important;position:static!important;margin:0}}
+#mfSaleMeta{display:none!important}
+</style>
+<script>
+(function(){
+var SB='https://ztgcpqmdsymcijusgvkj.supabase.co';
+var KEY='sb_publishable_RDfpwxqPJzjo0GOW_EOl5g_lGHhXPr3';
+function H(j){var h={apikey:KEY};if(j)h['Content-Type']='application/json';return h}
+function toEn(s){return String(s||'').replace(/[۰-۹]/g,function(d){return'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)})}
+window.mfEn=toEn;
+function closeDrawer(){try{var d=document.getElementById('sideDrawer'),o=document.getElementById('sideOverlay');if(d)d.classList.remove('active');if(o)o.classList.remove('active')}catch(e){}}
+function card(t,v,c){return'<div class="sc'+(c?' '+c:'')+'"><small>'+t+'</small><b>'+v+'</b></div>'}
+function openPanel(title,html){
+  var old=document.getElementById('xPanel');if(old)old.remove();
+  var o=document.createElement('div');o.id='xPanel';
+  o.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:#f4f5f9;z-index:900;overflow:auto;padding:12px 12px 40px';
+  o.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="color:#311b69;font-size:16px">'+title+'</b><button onclick="var x=document.getElementById(\'xPanel\');if(x)x.remove()" style="border:none;background:#311b69;color:#fff;border-radius:10px;padding:6px 12px">بستن ✕</button></div>'+html;
+  document.body.appendChild(o);
+}
+function pJD(s){var a=String(s||'').replace(/-/g,'/').split('/');var jy=parseInt(a[0],10),jm=parseInt(a[1],10),jd=parseInt(a[2],10);if(!jy||!jm||!jd)return NaN;var eb=jy-(jy>=0?474:473),ey=474+((eb%2820)+2820)%2820;return jd+(jm<=7?(jm-1)*31:(jm-1)*30+6)+Math.floor((ey*682-110)/2816)+(ey-1)*365+Math.floor(eb/2820)*1029983+1948319.5}
+function todayJD(){return pJD(jal(new Date().toISOString()).full)}
+
+// ===== سود و سرمایه =====
+function renderProfit(){
+  var agg={},rev=0,cost=0;
+  S.sales.forEach(function(s){(s.items||[]).forEach(function(it){var id=it.id||it.productId;var q=Number(it.q!=null?it.q:it.qty)||0;var pr=Number(it.p!=null?it.p:it.price)||0;var pd=S.products.find(function(x){return x.id===id});var buy=it.b!=null?Number(it.b):(pd?Number(pd.buy)||0:0);var r=agg[id]||(agg[id]={name:it.n||it.name||(pd?pd.name:'?'),qty:0,rev:0,cost:0});r.qty+=q;r.rev+=q*pr;r.cost+=q*buy;rev+=q*pr;cost+=q*buy})});
+  var profit=rev-cost,pct=rev>0?Math.round(profit/rev*100):0;
+  var rows=Object.keys(agg).map(function(k){var r=agg[k];r.profit=r.rev-r.cost;return r}).sort(function(a,b){return b.profit-a.profit});
+  var nq=0,nv=0;S.purchases.forEach(function(q){nq+=Number(q.qty)||0;nv+=(Number(q.qty)||0)*(Number(q.buy)||0)});
+  var cap=S.purchases.reduce(function(a,q){return a+(Number(q.qty)||0)*(Number(q.buy)||0)},0);
+  var inv=S.products.reduce(function(a,p){return a+(Number(p.stock)||0)*(Number(p.buy)||0)},0);
+  openPanel('📈 سود و سرمایه',
+    '<div class="grid">'+card('سود کل',fmt(profit)+' ت','p')+card('فروش کل',fmt(rev)+' ت')+card('درصد سود',fmt(pct)+' %')+card('هزینه کالای فروخته‌شده',fmt(cost)+' ت')+'</div>'+
+    '<div class="box"><h3>💰 سرمایه</h3><div class="grid">'+card('کل سرمایه',fmt(cap)+' ت')+card('ارزش موجودی',fmt(inv)+' ت')+card('ورودی جدید',fmt(nq)+' عدد')+card('مبلغ ورودی',fmt(nv)+' ت')+'</div></div>'+
+    '<div class="box"><h3>📈 سود هر کالا</h3>'+(rows.length?rows.map(function(r){return'<div class="row"><div><div class="nm">'+r.name+'</div><div class="mt">تعداد: '+fmt(r.qty)+' • فروش: '+fmt(r.rev)+' • هزینه: '+fmt(r.cost)+'</div></div><span class="bg '+(r.profit>=0?'bok':'blo')+'">'+fmt(r.profit)+'</span></div>'}).join(''):'<div class="mt">فروشی نیست</div>')+'</div>'+
+    '<div class="box"><h3>🏷️ سود هر واحد</h3>'+S.products.map(function(p){var u=(Number(p.sell)||0)-(Number(p.buy)||0);return'<div class="row"><div><div class="nm">'+p.name+'</div><div class="mt">خرید: '+fmt(p.buy)+' • فروش: '+fmt(p.sell)+'</div></div><span class="bg '+(u>=0?'bok':'blo')+'">'+fmt(u)+'</span></div>'}).join('')+'</div>');
+}
+
+// ===== نقدی و چک =====
+var PAY=[];try{PAY=JSON.parse(localStorage.getItem('fn_pay')||'[]')}catch(e){}
+function savePay(){try{localStorage.setItem('fn_pay',JSON.stringify(PAY))}catch(e){}}
+function alertsList(){var t=todayJD(),out=[];PAY.forEach(function(p){if(p.kind==='چکی'&&p.status==='در انتظار'){var d=pJD(p.date)-t;if(!isNaN(d)&&d<=7)out.push({p:p,d:d})}});out.sort(function(a,b){return a.d-b.d});return out}
+async function loadPaySR(){if(!navigator.onLine)return;try{var r=await fetch(SB+'/rest/v1/f_payments?select=*&order=created_at.desc&limit=2000',{headers:H()});if(!r.ok)return;PAY=await r.json();savePay();if(document.getElementById('xPanel'))renderPay()}catch(e){}}
+function renderPay(){
+  var al=alertsList();
+  var pend=PAY.filter(function(p){return p.kind==='چکی'&&p.status==='در انتظار'}).reduce(function(a,p){return a+p.amount},0);
+  var cash=PAY.filter(function(p){return p.kind==='نقدی'}).reduce(function(a,p){return a+p.amount},0);
+  var done=PAY.filter(function(p){return p.kind==='چکی'&&p.status==='وصول شد'}).reduce(function(a,p){return a+p.amount},0);
+  var isManage=U&&U.role==='owner';
+  var alertHtml=al.length?al.map(function(a){var p=a.p;return'<div style="background:'+(a.d<0?'#ffebee':'#fff8e1')+';padding:8px;border-radius:8px;margin:6px 0"><div class="nm">'+(a.d<0?'⛔ سررسید گذشته':'⏰ نزدیک سررسید')+' — '+fmt(p.amount)+' ت</div><div class="mt">سررسید: '+(p.date||'-')+' • صاحب: '+(p.owner||'-')+' • بانک: '+(p.bank||'-')+'</div><div class="mt"><b>'+(a.d<0?fmt(-a.d)+' روز گذشته':fmt(a.d)+' روز مانده')+'</b></div></div>'}).join(''):'<div class="mt">چک نزدیک سررسید نداریم ✅</div>';
+  var form=isManage?'<div class="box"><h3>➕ ثبت پرداخت یا چک</h3><label>نوع</label><select id="pyKind"><option>نقدی</option><option>چکی</option></select><label>مبلغ (تومان)</label><input id="pyAmt" inputmode="numeric" oninput="this.value=window.mfEn(this.value)"><label>تاریخ مثل 1405/06/15</label><input id="pyDate" oninput="this.value=window.mfEn(this.value)"><div class="dgr"><div><label>صاحب چک</label><input id="pyOwner"></div><div><label>بانک صادرکننده</label><input id="pyBank"></div></div><div class="dgr"><div><label>گیرنده چک</label><input id="pyRecv"></div><div><label>وضعیت</label><select id="pyStatus"><option>در انتظار</option><option>وصول شد</option><option>برگشت خورد</option></select></div></div><label>بابت</label><input id="pyNote"><button class="btn bs" onclick="xPayAdd()">✅ ثبت</button></div>':'';
+  var listHtml=PAY.length?PAY.map(function(p){var isC=p.kind==='چکی',d=(isC&&p.status==='در انتظار')?pJD(p.date)-todayJD():NaN;var bd;if(!isC)bd='<span class="bg bok">نقدی</span>';else if(p.status==='در انتظار'){if(isNaN(d))bd='<span class="bg bhi">بی‌تاریخ</span>';else if(d<0)bd='<span class="bg blo">گذشته</span>';else if(d<=7)bd='<span class="bg blo">'+fmt(d)+' روز</span>';else bd='<span class="bg bhi">'+fmt(d)+' روز</span>'}else bd='<span class="bg bok">'+p.status+'</span>';var b='';if(isC&&p.status==='در انتظار'&&isManage)b+='<button class="btn bs" style="width:auto;padding:4px 8px;font-size:11px" onclick="xPaySet(\''+p.id+'\',\'وصول شد\')">✓ وصول</button> ';if(isManage)b+='<button class="btn br" style="width:auto;padding:4px 8px;font-size:11px" onclick="xPayDel(\''+p.id+'\')">🗑️</button>';return'<div style="border:1px solid #eee;border-radius:10px;padding:10px;margin:8px 0"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fmt(p.amount)+' ت</b>'+bd+'</div><div class="mt">سررسید: '+(p.date||'-')+' • صاحب: '+(p.owner||'-')+' • بانک: '+(p.bank||'-')+' • گیرنده: '+(p.receiver||'-')+'</div>'+(p.note?'<div class="mt">بابت: '+p.note+'</div>':'')+(b?'<div style="margin-top:6px">'+b+'</div>':'')+'</div>'}).join(''):'<div class="mt" style="text-align:center;padding:10px">چیزی ثبت نشده</div>';
+  openPanel('💳 نقدی و چک‌ها','<div class="grid">'+card('چک در انتظار',fmt(pend)+' ت','a')+card('نقدی',fmt(cash)+' ت','p')+card('وصول‌شده',fmt(done)+' ت')+card('هشدار',fmt(al.length)+' مورد')+'</div><div class="box"><h3>⏰ هشدار چک‌ها</h3>'+alertHtml+'</div>'+form+'<div class="box"><h3>📜 لیست</h3>'+listHtml+'</div>');
+}
+window.xPayAdd=async function(){var g=function(i){var e=document.getElementById(i);return e?e.value.trim():''};var kind=g('pyKind');var amt=Number(toEn(g('pyAmt')).replace(/,/g,''));var date=toEn(g('pyDate'));if(!amt){alert('مبلغ را وارد کن');return}if(kind==='چکی'&&isNaN(pJD(date))){alert('تاریخ مثل 1405/06/15');return}var rec={id:'pay_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),kind:kind,amount:amt,pay_date:date,owner:g('pyOwner'),bank:g('pyBank'),receiver:g('pyRecv'),note:g('pyNote'),status:kind==='چکی'?g('pyStatus'):'پرداخت شده',created_at:new Date().toISOString()};PAY.unshift(rec);savePay();renderPay();if(navigator.onLine){try{await fetch(SB+'/rest/v1/f_payments',{method:'POST',headers:H(true),body:JSON.stringify([rec])})}catch(e){}}toast('✅ ثبت شد')};
+window.xPaySet=async function(id,st){var p=PAY.find(function(x){return x.id===id});if(!p)return;p.status=st;savePay();renderPay();if(navigator.onLine){try{await fetch(SB+'/rest/v1/f_payments?id=eq.'+id,{method:'PATCH',headers:H(true),body:JSON.stringify({status:st})})}catch(e){}}};
+window.xPayDel=async function(id){if(!confirm('حذف شود؟'))return;PAY=PAY.filter(function(x){return x.id!==id});savePay();renderPay();if(navigator.onLine){try{await fetch(SB+'/rest/v1/f_payments?id=eq.'+id,{method:'DELETE',headers:{apikey:KEY,Prefer:'return=minimal'}})}catch(e){}}};
+
+// ===== دکمه‌ها =====
+function addBtns1(){var d=document.getElementById('sideDrawer');if(!d)return;var old=document.getElementById('xBtns1');if(old)old.remove();if(!U)return;var box=document.createElement('div');box.id='xBtns1';box.style.cssText='display:flex;flex-direction:column;gap:8px;border-bottom:1px solid #eee;padding-bottom:10px';var html='';if(U.role==='owner')html+='<button class="btn bp" onclick="xProfit()">📈 سود و سرمایه</button>';if(U.role==='owner'||U.role==='buyer')html+='<button class="btn bp" style="background:#5e35b1" onclick="xPay()">💳 نقدی و چک‌ها</button>';if(html)box.innerHTML=html;d.insertBefore(box,d.children[1]||null)}
+window.xProfit=function(){closeDrawer();renderProfit()};
+window.xPay=function(){closeDrawer();loadPaySR().then(function(){renderPay()});if(!navigator.onLine)renderPay()};
+addBtns1();setTimeout(addBtns1,1500);
+var _l1=window.doLogin;window.doLogin=function(){_l1();setTimeout(addBtns1,200)};
+loadPaySR();setInterval(function(){if(U)loadPaySR()},30000);
+})();
+  </script>
+<script>
+(function(){
+var SB='https://ztgcpqmdsymcijusgvkj.supabase.co';
+var KEY='sb_publishable_RDfpwxqPJzjo0GOW_EOl5g_lGHhXPr3';
+function H(j){var h={apikey:KEY};if(j)h['Content-Type']='application/json';return h}
+function toEn(s){return String(s||'').replace(/[۰-۹]/g,function(d){return'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)})}
+function closeDrawer(){try{var d=document.getElementById('sideDrawer'),o=document.getElementById('sideOverlay');if(d)d.classList.remove('active');if(o)o.classList.remove('active')}catch(e){}}
+function card(t,v,c){return'<div class="sc'+(c?' '+c:'')+'"><small>'+t+'</small><b>'+v+'</b></div>'}
+function openPanel(title,html){
+  var old=document.getElementById('yPanel');if(old)old.remove();
+  var o=document.createElement('div');o.id='yPanel';
+  o.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:#f4f5f9;z-index:900;overflow:auto;padding:12px 12px 40px';
+  o.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="color:#311b69;font-size:16px">'+title+'</b><button onclick="var x=document.getElementById(\'yPanel\');if(x)x.remove()" style="border:none;background:#311b69;color:#fff;border-radius:10px;padding:6px 12px">بستن ✕</button></div>'+html;
+  document.body.appendChild(o);
+}
+
+// ============ تاریخچه فروش و خرید ============
+window.yHistory=function(){
+  if(!U){alert('اول وارد شو');return}
+  closeDrawer();
+  var html='<div class="grid">'+card('فروش‌ها',fmt(S.sales.length)+' فاکتور','p')+card('ورودی‌ها',fmt(S.purchases.length)+' مورد')+'</div>'+
+  '<div class="chips"><span class="chip on" id="yhTS" onclick="yHT(\'sale\')">🧾 فروش‌ها</span><span class="chip" id="yhTB" onclick="yHT(\'buy\')">📥 ورودی‌ها</span></div><div id="yhList"></div>';
+  openPanel('📜 تاریخچه فروش و خرید',html);
+  yHT('sale');
+};
+
+window.yHT=function(type){
+  var ts=document.getElementById('yhTS'),tb=document.getElementById('yhTB');
+  if(ts)ts.classList.toggle('on',type==='sale');
+  if(tb)tb.classList.toggle('on',type==='buy');
+  var el=document.getElementById('yhList');if(!el)return;
+  if(type==='sale'){
+    var isO=U.role==='owner';
+    el.innerHTML=S.sales.slice().reverse().map(function(s){
+      var items=(s.items||[]).map(function(i){return(i.n||'')+' ×'+(i.q||i.qty)}).join('، ');
+      var b='';
+      if(isO)b='<div style="margin-top:6px;display:flex;gap:6px"><button class="btn bo" style="width:auto;padding:4px 8px;font-size:11px" onclick="yES(\''+s.id+'\')">✏️ اصلاح</button><button class="btn br" style="width:auto;padding:4px 8px;font-size:11px" onclick="yDS(\''+s.id+'\')">🗑️ حذف</button></div>';
+      return'<div style="border:1px solid #eee;border-radius:10px;padding:10px;margin:8px 0"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fmt(s.total)+' تومان</b><span class="bg '+(s.pay_type==='نسیه'?'blo':'bok')+'">'+(s.pay_type||'نقدی')+'</span></div><div class="mt">'+(s.sn||'')+' • '+jal(s.date).display+'</div><div class="mt">'+items+'</div>'+(s.customer?'<div class="mt">مشتری: '+s.customer+'</div>':'')+b+'</div>';
+    }).join('')||'<div class="mt" style="text-align:center;padding:12px">فروشی نیست</div>';
+  }else{
+    var isO2=U.role==='owner'||U.role==='buyer';
+    el.innerHTML=S.purchases.slice().reverse().map(function(p){
+      var b=isO2?'<div style="margin-top:6px"><button class="btn br" style="width:auto;padding:4px 8px;font-size:11px" onclick="yDB(\''+p.id+'\')">🗑️ حذف</button></div>':'';
+      return'<div style="border:1px solid #eee;border-radius:10px;padding:10px;margin:8px 0"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+p.pn+' ×'+p.qty+'</b><span class="bg bok">+'+fmt(p.qty)+'</span></div><div class="mt">'+(p.bn||'')+' • '+jal(p.date).display+(p.note?' • '+p.note:'')+'</div>'+b+'</div>';
+    }).join('')||'<div class="mt" style="text-align:center;padding:12px">ورودی نیست</div>';
+  }
+};
+
+// اصلاح فاکتور
+window.yES=function(id){
+  var s=S.sales.find(function(x){return x.id===id});if(!s)return;
+  var itemsHtml=(s.items||[]).map(function(i,idx){
+    return'<div style="display:flex;justify-content:space-between;align-items:center;background:#f8f7fc;padding:8px;border-radius:8px;margin-bottom:6px"><div><b>'+(i.n||i.name||'')+'</b><br><span style="color:#888">'+fmt(i.p||i.price)+' ت</span></div><div style="display:flex;align-items:center;gap:6px"><button onclick="yEQ(\''+id+'\','+idx+',-1)" style="width:26px;height:26px;border-radius:6px;border:1px solid #ddd;background:#fff">-</button><b>'+fmt(i.q||i.qty)+'</b><button onclick="yEQ(\''+id+'\','+idx+',1)" style="width:26px;height:26px;border-radius:6px;border:1px solid #ddd;background:#fff">+</button></div></div>';
+  }).join('');
+  openPanel('✏️ اصلاح فاکتور',
+    '<div class="box"><h3>فاکتور '+fmt(s.total)+' تومان</h3>'+itemsHtml+
+    '<label>نوع پرداخت</label><select id="yPT"><option'+(s.pay_type!=='نسیه'?' selected':'')+'>نقدی</option><option'+(s.pay_type==='نسیه'?' selected':'')+'>نسیه</option></select>'+
+    '<label>نام مشتری</label><input id="yCU" value="'+(s.customer||'')+'">'+
+    '<button class="btn bs" onclick="ySS(\''+id+'\')">💾 ذخیره</button></div>');
+};
+
+window.yEQ=function(id,idx,d){
+  var s=S.sales.find(function(x){return x.id===id});if(!s||!s.items||!s.items[idx])return;
+  var old=s.items[idx].q;s.items[idx].q+=d;if(s.items[idx].q<1)s.items[idx].q=1;
+  var diff=s.items[idx].q-old;
+  var p=S.products.find(function(x){return x.id==(s.items[idx].id||s.items[idx].productId)});
+  if(p)p.stock-=diff;
+  s.total=s.items.reduce(function(a,i){return a+(i.q||i.qty||0)*(i.p||i.price||0)},0);
+  SD();if(p&&navigator.onLine)fetch(SB+'/rest/v1/f_products?id=eq.'+encodeURIComponent(p.id),{method:'PATCH',headers:H(true),body:JSON.stringify({stock:p.stock})}).catch(function(){});
+  yES(id);
+};
+
+window.ySS=async function(id){
+  var s=S.sales.find(function(x){return x.id===id});if(!s)return;
+  var pt=document.getElementById('yPT'),cu=document.getElementById('yCU');
+  if(pt)s.pay_type=pt.value;if(cu)s.customer=cu.value.trim();
+  s.total=s.items.reduce(function(a,i){return a+(i.q||i.qty||0)*(i.p||i.price||0)},0);
+  SD();if(navigator.onLine){try{await fetch(SB+'/rest/v1/f_sales?id=eq.'+id,{method:'PATCH',headers:H(true),body:JSON.stringify({total:s.total,pay_type:s.pay_type,customer:s.customer})})}catch(e){}}
+  yHistory();toast('✅ اصلاح شد');
+};
+
+// حذف فاکتور + برگرداندن موجودی
+window.yDS=async function(id){
+  if(!confirm('این فاکتور حذف شود؟ موجودی کالاها برمی‌گردد.'))return;
+  var s=S.sales.find(function(x){return x.id===id});if(!s)return;
+  (s.items||[]).forEach(function(it){var p=S.products.find(function(x){return x.id==(it.id||it.productId)});if(p)p.stock+=(Number(it.q)||Number(it.qty)||0)});
+  S.sales=S.sales.filter(function(x){return x.id!==id});SD();
+  if(navigator.onLine){try{await fetch(SB+'/rest/v1/f_sales?id=eq.'+id,{method:'DELETE',headers:{apikey:KEY,Prefer:'return=minimal'}})}catch(e){}}
+  yHT('sale');toast('🗑️ حذف شد');
+};
+
+// حذف ورودی + کم کردن موجودی
+window.yDB=async function(id){
+  if(!confirm('این ورودی حذف شود؟ موجودی کالا کم می‌شود.'))return;
+  var q=S.purchases.find(function(x){return x.id===id});if(!q)return;
+  var p=S.products.find(function(x){return x.id==q.pid});
+  if(p){p.stock=Math.max(0,p.stock-(Number(q.qty)||0));SD();if(navigator.onLine)fetch(SB+'/rest/v1/f_products?id=eq.'+p.id,{method:'PATCH',headers:H(true),body:JSON.stringify({stock:p.stock})}).catch(function(){})}
+  S.purchases=S.purchases.filter(function(x){return x.id!==id});SD();
+  if(navigator.onLine){try{await fetch(SB+'/rest/v1/f_purchases?id=eq.'+id,{method:'DELETE',headers:{apikey:KEY,Prefer:'return=minimal'}})}catch(e){}}
+  yHT('buy');toast('🗑️ حذف شد');
+};
+
+// ============ چاپ فاکتور با انتخاب سایز ============
+window.yPrint=function(){
+  closeDrawer();
+  if(!S.sales.length){alert('هنوز فروشی ثبت نشده');return}
+  var opts=S.sales.slice().reverse().slice(0,100).map(function(s){
+    return'<option value="'+s.id+'">'+fmt(s.total)+' ت • '+jal(s.date).display+' • '+(s.sn||'')+'</option>';
+  }).join('');
+  openPanel('🖨️ چاپ فاکتور',
+    '<div class="box"><h3>انتخاب فاکتور</h3><label>فاکتور</label><select id="yPrSale">'+opts+'</select><label>نام مشتری (اختیاری)</label><input id="yPrCust" placeholder="مشتری محترم"></div>'+
+    '<div class="box"><h3>📐 انتخاب اندازه کاغذ</h3>'+
+    '<button class="btn bp" onclick="yDoPrint(\'A4\')" style="margin-bottom:6px">📄 A4 — صفحه کامل</button>'+
+    '<button class="btn bp" style="background:#5e35b1" onclick="yDoPrint(\'A5\')" style="margin-bottom:6px">📄 A5 — نیم صفحه</button>'+
+    '<button class="btn bp" style="background:#00897b" onclick="yDoPrint(\'R\')">🧾 رسید حرارتی ۸۰mm</button></div>');
+};
+
+window.yDoPrint=function(size){
+  var panel=document.getElementById('yPanel');if(panel)panel.remove();
+  var sel=document.getElementById('yPrSale');if(!sel)return;
+  var s=S.sales.find(function(x){return x.id===sel.value});if(!s)return;
+  var custEl=document.getElementById('yPrCust');
+  var cust=(custEl&&custEl.value.trim())||s.customer||'مشتری محترم';
+  var rows=(s.items||[]).map(function(i){
+    var q=Number(i.q||i.qty)||0,p=Number(i.p||i.price)||0;
+    return'<tr><td style="padding:3px;border-bottom:1px dashed #999">'+(i.n||i.name||'')+'</td><td style="padding:3px;border-bottom:1px dashed #999;text-align:center">'+fmt(q)+'</td><td style="padding:3px;border-bottom:1px dashed #999;text-align:center">'+fmt(p)+'</td><td style="padding:3px;border-bottom:1px dashed #999;text-align:left">'+fmt(q*p)+'</td></tr>';
+  }).join('');
+  var old=document.getElementById('printOnly');if(old)old.remove();
+  var d=document.createElement('div');d.id='printOnly';
+  if(size==='R'){
+    d.style.cssText='font-family:Tahoma;font-size:11px;width:74mm;padding:4mm';
+    d.innerHTML='<div style="text-align:center;border-bottom:1px dashed #000;padding-bottom:3px;margin-bottom:4px"><div style="font-weight:bold;font-size:13px">🏮 هایپر مارکت فانوس</div><div style="font-size:10px">'+jal(s.date).display+'</div></div><div style="font-size:10px;margin-bottom:4px">مشتری: '+cust+'</div><table style="width:100%;border-collapse:collapse;font-size:10px">'+rows+'</table><div style="margin-top:4px;font-weight:bold;font-size:13px;text-align:left">جمع: '+fmt(s.total)+' ت</div><div style="margin-top:6px;font-size:9px;text-align:center">از خرید شما متشکریم</div>';
+  }else if(size==='A5'){
+    d.style.cssText='font-family:Tahoma;font-size:12px;width:148mm;padding:10mm';
+    d.innerHTML='<div style="text-align:center;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:8px"><div style="font-weight:bold;font-size:16px">🏮 هایپر مارکت فانوس</div><div style="font-size:12px">فاکتور فروش • '+jal(s.date).display+'</div></div><div style="margin-bottom:8px">مشتری: '+cust+'<br>فروشنده: '+(s.sn||'')+' • پرداخت: '+(s.pay_type||'نقدی')+'</div><table style="width:100%;border-collapse:collapse">'+rows+'</table><div style="margin-top:8px;font-weight:bold;font-size:15px;text-align:left">جمع کل: '+fmt(s.total)+' تومان</div><div style="margin-top:12px;font-size:11px;text-align:center">از خرید شما متشکریم 🙏</div>';
+  }else{
+    d.style.cssText='font-family:Tahoma;font-size:14px;width:210mm;padding:20mm';
+    d.innerHTML='<div style="text-align:center;border-bottom:3px double #000;padding-bottom:10px;margin-bottom:15px"><div style="font-weight:bold;font-size:22px">🏮 هایپر مارکت فانوس</div><div style="font-size:14px">فاکتور فروش</div></div><div style="display:flex;justify-content:space-between;margin-bottom:15px"><div>تاریخ: '+jal(s.date).display+'<br>مشتری: '+cust+'</div><div>شماره: '+s.id.slice(-6)+'<br>فروشنده: '+(s.sn||'')+'</div></div><table style="width:100%;border-collapse:collapse;border:1px solid #000"><tr style="background:#f0f0f0"><th style="padding:6px;border:1px solid #000">کالا</th><th style="padding:6px;border:1px solid #000">تعداد</th><th style="padding:6px;border:1px solid #000">قیمت</th><th style="padding:6px;border:1px solid #000">جمع</th></tr>'+rows+'</table><div style="margin-top:15px;font-size:18px;font-weight:bold;text-align:left">جمع کل: '+fmt(s.total)+' تومان</div><div style="margin-top:20px;font-size:12px;text-align:center">از خرید شما متشکریم 🙏</div>';
+  }
+  document.body.appendChild(d);
+  var sid='ypr_'+size,oldS=document.getElementById(sid);if(oldS)oldS.remove();
+  var st=document.createElement('style');st.id=sid;st.textContent='@media print{body>*:not(#printOnly){display:none!important}#printOnly{display:block!important;position:static!important;margin:0}}';
+  document.head.appendChild(st);
+  window.print();
+  setTimeout(function(){var x=document.getElementById('printOnly');if(x)x.remove();var s2=document.getElementById(sid);if(s2)s2.remove()},1000);
+};
+
+// ============ دکمه‌ها در منو ============
+function addBtns2(){var d=document.getElementById('sideDrawer');if(!d)return;var old=document.getElementById('xBtns2');if(old)old.remove();if(!U)return;var box=document.createElement('div');box.id='xBtns2';box.style.cssText='display:flex;flex-direction:column;gap:8px;border-bottom:1px solid #eee;padding-bottom:10px';var html='';if(U.role==='owner'||U.role==='seller')html+='<button class="btn bp" style="background:#6a1b9a" onclick="yHistory()">📜 تاریخچه فروش و خرید</button>';if(U.role==='owner')html+='<button class="btn bp" onclick="yPrint()">🖨️ چاپ فاکتور</button>';if(html)box.innerHTML=html;d.insertBefore(box,d.children[1]||null)}
+addBtns2();setTimeout(addBtns2,1500);
+var _l2=window.doLogin;window.doLogin=function(){_l2();setTimeout(addBtns2,200)};
+})();
+</script>
 </body></html>
