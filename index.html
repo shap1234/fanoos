@@ -3001,4 +3001,20 @@ var _oldL=window.doLogin;
 window.doLogin=function(){_oldL();setTimeout(bc3AddBtn,300);setTimeout(watchPurchase,500)};
 })();
 </script>
+<script>
+(function(){
+function removeScanBtn(){
+  var b=document.getElementById('bc3DrawerBtn');
+  if(b)b.remove();
+}
+removeScanBtn();
+setTimeout(removeScanBtn,1000);
+setTimeout(removeScanBtn,2000);
+setTimeout(removeScanBtn,3000);
+
+// هر بار منو باز شد دوباره حذف کن
+var _bn=BN;
+BN=function(){_bn();removeScanBtn()};
+})();
+</script>
 </body></html>
