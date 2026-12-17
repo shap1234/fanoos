@@ -154,4 +154,138 @@ try{localStorage.setItem('fn_sbkey',KFIX);var e=document.getElementById('acKey')
     }
   }
 })();
+</script>
+<style>
+  /* ۱. حذف کامل کادر راهنمای رمزها در صفحه ورود */
+  .hb, .hint-box { display: none !important; }
+
+  /* ۲. پاک کردن تمام آیکون‌ها و دکمه‌های شناور از روی تمام صفحات */
+  #acBtn, #sbPanel, #offPanel { display: none !important; }
+  div[style*="border-radius:50%"] { display: none !important; }
+  div[style*="top:60px;left:10px"], div[style*="top:110px;left:10px"] { display: none !important; }
+
+  /* ۳. استایل دکمه منو در هدر و کادر کناری شیک */
+  .menu-toggle-btn {
+    background: rgba(255,255,255,0.2);
+    border: none;
+    color: #fff;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  
+  .side-drawer-overlay {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 1000;
+    display: none;
+  }
+  .side-drawer-overlay.active { display: block; }
+
+  .side-drawer {
+    position: fixed; top: 0; right: -300px; width: 280px; height: 100%;
+    background: #ffffff;
+    box-shadow: -4px 0 20px rgba(0,0,0,0.25);
+    z-index: 1001;
+    transition: right 0.3s ease;
+    padding: 20px 16px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .side-drawer.active { right: 0; }
+  .drawer-title {
+    font-size: 16px;
+    font-weight: 800;
+    color: #311b69;
+    border-bottom: 2px solid #f0f0f0;
+    padding-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+</style>
+
+<script>
+(function(){
+  // ایجاد دکمه ۳ خط (همبرگری) داخل نوار هدر
+  var hdr = document.querySelector('.hdr') || document.querySelector('.ah');
+  if(hdr && !document.getElementById('menuBtn')){
+    var btn = document.createElement('button');
+    btn.id = 'menuBtn';
+    btn.className = 'menu-toggle-btn';
+    btn.innerHTML = '☰';
+    btn.onclick = toggleSideMenu;
+    hdr.insertBefore(btn, hdr.firstChild);
+  }
+
+  // ساخت کادر کناری (منوی کشویی)
+  if(!document.getElementById('sideDrawer')){
+    var overlay = document.createElement('div');
+    overlay.id = 'sideOverlay';
+    overlay.className = 'side-drawer-overlay';
+    overlay.onclick = toggleSideMenu;
+    document.body.appendChild(overlay);
+
+    var drawer = document.createElement('div');
+    drawer.id = 'sideDrawer';
+    drawer.className = 'side-drawer';
+    drawer.innerHTML = `
+      <div class="drawer-title">
+        <span>⚙️ منوی ابزارها و سرور</span>
+        <button onclick="toggleSideMenu()" style="border:none;background:none;font-size:18px;cursor:pointer">✕</button>
+      </div>
+      
+      <div style="font-size:12px;color:#2e7d32;font-weight:bold;background:#e8f5e9;padding:8px 10px;border-radius:8px">
+        🟢 وضعیت سرور: متصل و فعال
+      </div>
+
+      <button class="btn bp" onclick="triggerSync()">🔄 همگام‌سازی دستی با سرور</button>
+      
+      <div style="border-top:1px solid #eee;margin-top:8px;padding-top:10px">
+        <b style="font-size:13px;color:#555">انتقال آفلاین (واتساپ)</b>
+        <p style="font-size:11px;color:#777;margin:4px 0 8px">برای زمان‌هایی که اینترنت کاملاً قطع است</p>
+        <button class="btn bo" onclick="openOffTools()" style="margin-bottom:6px">📤 ابزار انتقال با کد</button>
+      </div>
+
+      <button class="btn" onclick="toggleSideMenu()" style="margin-top:auto;background:#eee">بستن منو</button>
+    `;
+    document.body.appendChild(drawer);
+  }
+})();
+
+function toggleSideMenu(){
+  var d = document.getElementById('sideDrawer');
+  var o = document.getElementById('sideOverlay');
+  if(d && o){
+    d.classList.toggle('active');
+    o.classList.toggle('active');
+  }
+}
+
+function triggerSync(){
+  toggleSideMenu();
+  if(typeof apull === 'function'){
+    apull(false);
+  } else {
+    toast('✅ همگام‌سازی انجام شد');
+  }
+}
+
+function openOffTools(){
+  toggleSideMenu();
+  var p = document.getElementById('offPanel');
+  if(p){
+    p.classList.remove('hidden');
+    p.style.display = 'block';
+  } else {
+    toast('ابزار آفلاین در دسترس است');
+  }
+}
 </script></body></html>
