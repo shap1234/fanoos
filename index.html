@@ -748,4 +748,171 @@ window.delProd=async function(id){
 };
 })();
 </script>
+<script>
+(function(){
+var mx=setTimeout(function(){},0);for(var i=0;i<=mx;i++){clearInterval(i);clearTimeout(i)}
+
+var SB='https://ztgcpqmdsymcijusgvkj.supabase.co';
+var KEY='sb_publishable_RDfpwxqPJzjo0GOW_EOl5g_lGHhXPr3';
+var MAP={'۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9','٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9','٫':'.','٬':''};
+function toEn(s){return String(s==null?'':s).replace(/[۰-۹٠-٩٫٬]/g,function(c){return MAP[c]!==undefined?MAP[c]:c})}
+function rid(){return Date.now()+'_'+Math.random().toString(36).slice(2,7)}
+var busy=false;
+
+function H(p){var h={apikey:KEY,'Content-Type':'application/json'};if(p)h.Prefer=p;return h}
+async function rq(m,tb,q,body,p){
+  var r=await fetch(SB+'/rest/v1/'+tb+(q||''),{method:m,headers:H(p),body:body!==undefined?JSON.stringify(body):undefined});
+  var t=await r.text();
+  if(!r.ok)throw new Error(tb+' کد '+r.status+': '+t.slice(0,120));
+  return t?JSON.parse(t):[];
+}
+function ids(rows){var m={};rows.forEach(function(r){m[r.id]=1});return m}
+function mP(p){return{id:p.id,name:p.name,cat:p.cat||'عمومی',stock:Number(p.stock)||0,min:Number(p.min)||5,buy:Number(p.buy)||0,sell:Number(p.sell)||0}}
+function mS(s){return{id:s.id,seller_id:s.sellerId,seller_name:s.sn,total:Number(s.total)||0,items:s.items||[],created_at:s.date}}
+function mB(q){return{id:q.id,buyer_name:q.bn,product_id:q.pid,product_name:q.pn,qty:Number(q.qty)||0,buy_price:Number(q.buy)||0,note:q.note||'',created_at:q.date}}
+async function push(tb,rows){if(rows.length)await rq('POST',tb,'?on_conflict=id',rows,'resolution=merge-duplicates,return=minimal')}
+function getSeen(){try{return JSON.parse(localStorage.getItem('fn_seen')||'[]')}catch(e){return[]}}
+function setSeen(a){try{localStorage.setItem('fn_seen',JSON.stringify(a))}catch(e){}}
+function paint(c){var b=document.getElementById('cloudBtn');if(b)b.style.background=c}
+function sig(){return JSON.stringify([S.products,S.sales.length,S.purchases.length,S.users])}
+function rerender(){
+  var a=document.activeElement;
+  if(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT'))return;
+  if(document.getElementById('pmodal'))return;
+  var cur=document.querySelector('.nav button.on');
+  if(cur&&U)SW(cur.dataset.tab);
+}
+
+// ۱. همگام‌سازی کامل
+async function run(silent){
+  if(busy)return false;
+  if(!navigator.onLine){paint('#ff9800');if(!silent)alert('اینترنت وصل نیست');return false}
+  busy=true;
+  var before=sig();
+  try{
+    var rp0=await rq('GET','f_products','?select=id&limit=5000');
+    var ep=ids(rp0);
+    var es=ids(await rq('GET','f_sales','?select=id&limit=5000'));
+    var eb=ids(await rq('GET','f_purchases','?select=id&limit=5000'));
+
+    // کالاهای جدید محلی
+    await push('f_products',S.products.filter(function(p){return !ep[p.id]}).map(mP));
+
+    // فروش‌های جدید: ثبت و کم کردن موجودی روی سرور
+    var newS=S.sales.filter(function(s){return !es[s.id]});
+    var delta={};
+    newS.forEach(function(s){(s.items||[]).forEach(function(it){
+      var pid=it.id||it.productId;
+      if(ep[pid])delta[pid]=(delta[pid]||0)-(Number(it.q!=null?it.q:it.qty)||0);
+    })});
+    await push('f_sales',newS.map(mS));
+
+    // ورودی‌های جدید: ثبت و افزودن موجودی روی سرور
+    var newB=S.purchases.filter(function(q){return !eb[q.id]});
+    newB.forEach(function(q){if(ep[q.pid])delta[q.pid]=(delta[q.pid]||0)+(Number(q.qty)||0)});
+    await push('f_purchases',newB.map(mB));
+
+    // اعمال تغییر موجودی روی سرور
+    var keys=Object.keys(delta);
+    for(var k=0;k<keys.length;k++){
+      var pid=keys[k];
+      var g=await rq('GET','f_products','?select=stock&id=eq.'+encodeURIComponent(pid));
+      var cur=g.length?(Number(g[0].stock)||0):0;
+      await rq('PATCH','f_products','?id=eq.'+encodeURIComponent(pid),{stock:cur+delta[pid]},'return=minimal');
+    }
+
+    // دریافت از سرور
+    var rp=await rq('GET','f_products','?select=*&limit=5000');
+    var rs=await rq('GET','f_sales','?select=*&limit=5000');
+    var rb=await rq('GET','f_purchases','?select=*&limit=5000');
+    var ru=await rq('GET','f_users','?select=*&limit=500');
+
+    // کالاهایی که قبلاً روی سرور بودند و الان نیستند = حذف شده
+    var srvP=ids(rp),seen=getSeen();
+    S.products=S.products.filter(function(p){return !(seen.indexOf(p.id)>=0&&!srvP[p.id])});
+
+    ru.forEach(function(r){var u=S.users.find(function(x){return x.id===r.id});if(u){u.pin=r.pin;u.name=r.name;u.role=r.role}});
+
+    rp.forEach(function(r){
+      var p=S.products.find(function(x){return x.id===r.id});
+      if(p){
+        p.name=r.name;p.cat=r.cat||p.cat;p.stock=Number(r.stock)||0;
+        p.min=Number(r.min)||p.min;p.buy=Number(r.buy)||0;p.sell=Number(r.sell)||p.sell;
+      }else{
+        S.products.push({id:r.id,name:r.name,cat:r.cat||'عمومی',stock:Number(r.stock)||0,min:Number(r.min)||5,buy:Number(r.buy)||0,sell:Number(r.sell)||0});
+      }
+    });
+    setSeen(rp.map(function(r){return r.id}));
+
+    rs.forEach(function(r){
+      if(!S.sales.find(function(x){return x.id===r.id})){
+        var it=r.items;if(typeof it==='string'){try{it=JSON.parse(it)}catch(e){it=[]}}
+        S.sales.push({id:r.id,sellerId:r.seller_id,sn:r.seller_name,date:r.created_at,items:it||[],total:Number(r.total)||0});
+      }
+    });
+    rb.forEach(function(r){
+      if(!S.purchases.find(function(x){return x.id===r.id}))
+        S.purchases.push({id:r.id,bn:r.buyer_name,date:r.created_at,pid:r.product_id,pn:r.product_name,qty:Number(r.qty)||0,buy:Number(r.buy_price)||0,note:r.note||''});
+    });
+
+    SD();
+    if(sig()!==before)rerender();
+    paint('#2e7d32');
+    if(!silent)toast('✅ همگام شد');
+    return true;
+  }catch(e){
+    paint('#d32f2f');
+    if(!silent)alert('خطا در همگام‌سازی:\n'+e.message);
+    return false;
+  }finally{busy=false}
+}
+window.apull=window.syncNow=window.fixBuys=function(s){return run(s)};
+window.triggerSync=function(){if(typeof toggleSideMenu==='function')toggleSideMenu();run(false)};
+
+// ۲. فروش: فقط محلی ثبت می‌شود و بعد همگام‌سازی، موجودی سرور کم می‌شود
+window.submitSale=function(){
+  if(!CT.length){toast('کالا اضافه کن');return}
+  var t=0;
+  CT.forEach(function(c){var p=S.products.find(function(x){return x.id===c.id});if(p)p.stock-=c.q;t+=c.q*c.p});
+  S.sales.push({id:'s_'+rid(),sellerId:U.id,sn:U.name,date:new Date().toISOString(),items:CT.map(function(c){return{id:c.id,n:c.n,q:c.q,p:c.p}}),total:t});
+  CT=[];SD();SW('sale');toast('✅ فروش ثبت شد');
+  run(true);
+};
+
+// ۳. ورودی کالای موجود
+window.doBuy=function(){
+  var pid=document.getElementById('buyP').value;
+  var q=Math.max(1,Number(toEn(document.getElementById('buyQ').value))||1);
+  var pr=Number(toEn(document.getElementById('buyPr').value))||0;
+  var p=S.products.find(function(x){return x.id===pid});
+  if(!p)return;
+  p.stock+=q;
+  S.purchases.push({id:'b_'+rid(),bn:U.name,date:new Date().toISOString(),pid:p.id,pn:p.name,qty:q,buy:pr||p.buy,note:document.getElementById('buyNote').value||''});
+  SD();SW('buy');toast('✅ ورودی ثبت شد');
+  run(true);
+};
+
+// ۴. ورودی کالای جدید (کالای جدید با موجودی اولیه = تعداد ورودی)
+window.saveNewBuy=function(){
+  var n=document.getElementById('nbN').value.trim();
+  if(!n){toast('نام بنویس');return}
+  var s=Number(toEn(document.getElementById('nbS').value));
+  if(!s){toast('قیمت فروش بنویس');return}
+  var q=Number(toEn(document.getElementById('nbQ').value))||10;
+  var b=Number(toEn(document.getElementById('nbB').value))||0;
+  var p={id:'p_'+rid(),name:n,cat:document.getElementById('nbC').value||'عمومی',stock:q,min:5,buy:b,sell:s};
+  S.products.unshift(p);
+  S.purchases.push({id:'b_'+rid(),bn:U.name,date:new Date().toISOString(),pid:p.id,pn:n,qty:q,buy:b,note:document.getElementById('nbNote').value||''});
+  SD();SW('buy');toast('✅ «'+n+'» ثبت شد');
+  run(true);
+};
+
+// ۵. دکمه ابر و تایمرها
+var cb=document.getElementById('cloudBtn');
+if(cb){cb.onclick=function(){run(false)};paint('#2e7d32')}
+setInterval(function(){if(U)run(true)},20000);
+setTimeout(function(){if(U)run(true)},2000);
+window.addEventListener('online',function(){if(U)run(true)});
+})();
+</script>
 </body></html>
