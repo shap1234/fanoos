@@ -2340,4 +2340,206 @@ var _l2=window.doLogin;window.doLogin=function(){_l2();setTimeout(addBtns2,200)}
 #histPanel .hp-save{width:100%;padding:11px;border:none;border-radius:10px;font-size:14px;font-weight:bold;background:#2e7d32;color:#fff;cursor:pointer}
 #histPanel .hp-empty{text-align:center;padding:16px;color:#888;font-size:13px}
 </style>
+<script>
+(function(){
+var UNITS = ['عدد', 'کیلوگرم', 'گرم', 'لیتر', 'متر', 'بسته', 'کارتن'];
+
+// تابع نمایش هوشمند مقدار به همراه واحد (پشتیبانی از اعشار)
+function fmtUnitQty(qty, unit){
+  var q = Number(qty) || 0;
+  // حذف صفرهای اضافی اعشار (مثلاً ۱.۵ به جای ۱.۵۰۰)
+  var qStr = (Math.round(q * 1000) / 1000).toLocaleString('fa-IR');
+  return qStr + ' ' + (unit || 'عدد');
+}
+
+// ذخیره واحد کالا روی سرور
+var SB = 'https://ztgcpqmdsymcijusgvkj.supabase.co';
+var KEY = 'sb_publishable_RDfpwxqPJzjo0GOW_EOl5g_lGHhXPr3';
+function uH(){ return { apikey: KEY, 'Content-Type': 'application/json' }; }
+
+// ۱. افزودن فیلد انتخاب واحد در فرم افزودن کالای جدید
+function patchAddProductForm(){
+  var form = document.getElementById('addPForm') || document.getElementById('addProductForm');
+  if(!form || form.querySelector('#npUnit')) return;
+  
+  var catInput = form.querySelector('#npCat') || form.querySelector('#pCat');
+  if(catInput && catInput.parentNode){
+    var div = document.createElement('div');
+    div.innerHTML = `
+      <label style="display:block;font-size:12px;font-weight:bold;margin:6px 0 2px;color:#333">واحد سنجش</label>
+      <select id="npUnit" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:10px;font-size:14px;margin-bottom:8px">
+        ${UNITS.map(function(u){ return '<option value="'+u+'">'+u+'</option>'; }).join('')}
+      </select>
+    `;
+    catInput.parentNode.insertBefore(div, catInput.nextSibling);
+  }
+}
+
+// ذخیره کالای جدید به همراه واحد
+var _origAddP = window.addP || window.addNewProduct;
+window.addP = window.addNewProduct = function(){
+  var uSel = document.getElementById('npUnit');
+  var unitVal = uSel ? uSel.value : 'عدد';
+  _origAddP();
+  if(S.products && S.products[0]){
+    S.products[0].unit = unitVal;
+    SD();
+    if(navigator.onLine){
+      fetch(SB + '/rest/v1/f_products?id=eq.' + encodeURIComponent(S.products[0].id), {
+        method: 'PATCH', headers: uH(), body: JSON.stringify({ unit: unitVal })
+      }).catch(function(){});
+    }
+  }
+};
+
+// ۲. افزودن انتخاب واحد در فرم ویرایش کالا (✏️)
+var _origOpenEdit = window.openEdit || window.editP;
+window.openEdit = window.editP = function(id){
+  _origOpenEdit(id);
+  var modal = document.getElementById('pmodal');
+  if(!modal || modal.querySelector('#em_unit')) return;
+  var p = S.products.find(function(x){ return x.id === id; });
+  var curUnit = (p && p.unit) || 'عدد';
+
+  var catInp = modal.querySelector('#em_cat');
+  if(catInp){
+    var uDiv = document.createElement('div');
+    uDiv.innerHTML = `
+      <label style="display:block;font-size:12px;font-weight:bold;margin:6px 0 2px">واحد سنجش</label>
+      <select id="em_unit" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:10px;font-size:14px;margin-bottom:8px">
+        ${UNITS.map(function(u){ return '<option value="'+u+'"'+(u===curUnit?' selected':'')+'>'+u+'</option>'; }).join('')}
+      </select>
+    `;
+    catInp.parentNode.insertBefore(uDiv, catInp.nextSibling);
+  }
+};
+
+var _origSaveEdit = window.saveEdit;
+window.saveEdit = async function(id){
+  var uSel = document.getElementById('em_unit');
+  var p = S.products.find(function(x){ return x.id === id; });
+  if(p && uSel) p.unit = uSel.value;
+  await _origSaveEdit(id);
+  if(p && navigator.onLine){
+    fetch(SB + '/rest/v1/f_products?id=eq.' + encodeURIComponent(id), {
+      method: 'PATCH', headers: uH(), body: JSON.stringify({ unit: p.unit })
+    }).catch(function(){});
+  }
+};
+
+// ۳. تغییر پویای برچسب و واحد در صفحه فروش
+function updateSaleUnitLabel(){
+  var sel = document.getElementById('saleP');
+  var qInp = document.getElementById('saleQ');
+  if(!sel || !qInp) return;
+
+  var pid = sel.value;
+  var p = S.products.find(function(x){ return x.id === pid; });
+  var unit = (p && p.unit) || 'عدد';
+
+  // اجازه دادن به ورود اعداد اعشاری (مثلاً ۱.۵ یا ۰.۲۵)
+  qInp.type = 'text';
+  qInp.setAttribute('inputmode', 'decimal');
+  qInp.placeholder = 'مثلاً ۱.۵ یا ۲';
+
+  var lbl = qInp.previousElementSibling;
+  if(lbl && lbl.tagName === 'LABEL'){
+    lbl.innerHTML = 'مقدار فروش <b style="color:#00897b">(' + unit + ')</b>';
+  }
+}
+
+// ۴. تغییر پویای برچسب و واحد در صفحه ورودی کالا
+function updateBuyUnitLabel(){
+  var sel = document.getElementById('buyP');
+  var qInp = document.getElementById('buyQ');
+  if(!sel || !qInp) return;
+
+  var pid = sel.value;
+  var p = S.products.find(function(x){ return x.id === pid; });
+  var unit = (p && p.unit) || 'عدد';
+
+  qInp.type = 'text';
+  qInp.setAttribute('inputmode', 'decimal');
+
+  var lbl = qInp.previousElementSibling;
+  if(lbl && lbl.tagName === 'LABEL'){
+    lbl.innerHTML = 'مقدار ورودی <b style="color:#2e7d32">(' + unit + ')</b>';
+  }
+}
+
+// ۵. اصلاح سبد خرید برای نمایش دقیق واحد سنجش
+var _origRefreshCart = window.refreshCart;
+window.refreshCart = function(){
+  var t = CT.reduce(function(a,c){ return a + c.q * c.p; }, 0);
+  var totEl = document.getElementById('cartTotal') || document.getElementById('cartTotalLbl');
+  if(totEl) totEl.textContent = fmt(Math.round(t)) + ' تومان';
+
+  var box = document.getElementById('cartBox') || document.getElementById('cartList');
+  if(!box) return;
+
+  box.innerHTML = CT.length ? CT.map(function(c, i){
+    var prod = S.products.find(function(x){ return x.id === c.id || x.id === c.productId; });
+    var u = (prod && prod.unit) || 'عدد';
+    var itemTotal = Math.round(c.p * c.q);
+    return `
+      <div class="cart" style="display:flex;justify-content:space-between;align-items:center;background:#f8f7fc;padding:8px;border-radius:8px;margin-bottom:6px;font-size:12px">
+        <div>
+          <b>${c.n || c.name}</b><br>
+          <span style="color:#666">${fmt(c.p)} ت × <b>${fmtUnitQty(c.q, u)}</b> = <b>${fmt(itemTotal)} ت</b></span>
+        </div>
+        <div class="qty" style="display:flex;align-items:center;gap:4px">
+          <button onclick="CT[${i}].q = Math.round((CT[${i}].q + 1)*100)/100; refreshCart();" style="width:28px;height:28px;border-radius:6px;border:1px solid #ddd;background:#fff;font-weight:bold">+</button>
+          <span style="font-weight:bold;min-width:30px;text-align:center">${fmt(c.q)}</span>
+          <button onclick="CT[${i}].q = Math.round((CT[${i}].q - (CT[${i}].q > 1 ? 1 : 0.25))*100)/100; if(CT[${i}].q <= 0) CT.splice(${i},1); refreshCart();" style="width:28px;height:28px;border-radius:6px;border:1px solid #ddd;background:#fff;font-weight:bold">-</button>
+        </div>
+      </div>
+    `;
+  }).join('') : '<div class="mt" style="color:#888;text-align:center;padding:10px">سبد فاکتور خالی است</div>';
+};
+
+// ۶. اصلاح نمایش موجودی کالاها همراه با واحد
+var _origRefreshInv = window.refreshInv || window.renderInventory;
+window.refreshInv = window.renderInventory = function(){
+  _origRefreshInv();
+  var rows = document.querySelectorAll('#invList .row, #inventoryList .item-row');
+  rows.forEach(function(r){
+    var nm = r.querySelector('.nm, .item-name');
+    if(!nm) return;
+    var p = S.products.find(function(x){ return x.name === nm.textContent.trim(); });
+    if(p && p.unit && p.unit !== 'عدد'){
+      var bg = r.querySelector('.bg, .badge');
+      if(bg && bg.textContent.indexOf(p.unit) === -1){
+        bg.textContent = bg.textContent.replace('موجودی:', '').trim();
+        bg.textContent = 'موجودی: ' + fmtUnitQty(p.stock, p.unit);
+      }
+    }
+  });
+};
+
+// مراقبت و اعمال خودکار رویدادها هنگام تعویض تب‌ها
+function monitorUnits(){
+  patchAddProductForm();
+  var sSel = document.getElementById('saleP');
+  if(sSel && !sSel.dataset.unitBound){
+    sSel.dataset.unitBound = '1';
+    sSel.addEventListener('change', updateSaleUnitLabel);
+    updateSaleUnitLabel();
+  }
+  var bSel = document.getElementById('buyP');
+  if(bSel && !bSel.dataset.unitBound){
+    bSel.dataset.unitBound = '1';
+    bSel.addEventListener('change', updateBuyUnitLabel);
+    updateBuyUnitLabel();
+  }
+}
+
+var _uSW = window.SW;
+window.SW = function(id){
+  _uSW(id);
+  setTimeout(monitorUnits, 50);
+};
+
+setInterval(monitorUnits, 1500);
+})();
+  </script>
 </body></html>
