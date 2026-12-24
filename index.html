@@ -4122,4 +4122,285 @@ setInterval(injectNesiyeDrawerButton, 1500);
 
 })();
 </script>
+<style>
+  /* استایل پنجره مدیریت کاربران */
+  #userMgmtModal {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: #f4f5f9;
+    z-index: 1050;
+    overflow-y: auto;
+    padding: 14px 14px 50px;
+    box-sizing: border-box;
+  }
+  .user-card-row {
+    background: #fff;
+    border: 1px solid #eee;
+    border-radius: 12px;
+    padding: 12px;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+  }
+</style>
+
+<script>
+(function(){
+var SB = 'https://ztgcpqmdsymcijusgvkj.supabase.co';
+var KEY = 'sb_publishable_RDfpwxqPJzjo0GOW_EOl5g_lGHhXPr3';
+function usrH(){ return { apikey: KEY, 'Content-Type': 'application/json' }; }
+
+// نقش‌های مجاز سیستم
+var ROLE_LABELS = {
+  'owner': '👑 مالک (مدیر کل)',
+  'buyer': '📥 مسئول خرید (خریدار)',
+  'seller': '🛒 فروشنده'
+};
+
+// ==========================================
+// باز کردن پنجره مدیریت کاربران
+// ==========================================
+window.openUserManager = function(){
+  // فقط مالک اجازه ورود دارد
+  if(!U || U.role !== 'owner'){
+    alert('⛔ دسترسی غیرمجاز! این بخش فقط برای مالک فروشگاه است.');
+    return;
+  }
+
+  // بستن منوی کشویی
+  try {
+    var d = document.getElementById('sideDrawer'), o = document.getElementById('sideOverlay');
+    if(d) d.classList.remove('active');
+    if(o) o.classList.remove('active');
+  } catch(e){}
+
+  renderUserManagerModal();
+};
+
+function renderUserManagerModal(){
+  var old = document.getElementById('userMgmtModal');
+  if(old) old.remove();
+
+  // لیست کاربران فعلی
+  var userRowsHtml = S.users.map(function(u){
+    var isSelf = (u.id === U.id || u.role === 'owner');
+    var roleBadge = u.role === 'owner' 
+      ? '<span class="bg" style="background:#ede7f6;color:#512da8">👑 مدیر کل</span>'
+      : u.role === 'buyer'
+      ? '<span class="bg bok">📥 خریدار</span>'
+      : '<span class="bg bhi">🛒 فروشنده</span>';
+
+    return `
+      <div class="user-card-row">
+        <div>
+          <div style="font-weight:bold;font-size:14px;color:#333">${u.name}</div>
+          <div style="font-size:12px;color:#666;margin-top:3px">
+            ${roleBadge} • رمز ورود: <code style="color:#d32f2f;font-weight:bold;font-size:13px">${u.pin}</code>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button class="btn bo" style="width:auto;padding:6px 10px;font-size:12px" onclick="openEditUserDialog('${u.id}')">✏️ اصلاح</button>
+          ${!isSelf ? `
+            <button class="btn br" style="width:auto;padding:6px 10px;font-size:12px" onclick="deleteUserAccount('${u.id}')">🗑️ حذف</button>
+          ` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  var modal = document.createElement('div');
+  modal.id = 'userMgmtModal';
+  modal.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+      <b style="color:#311b69;font-size:16px">👥 مدیریت پرسنل و دسترسی‌ها</b>
+      <button onclick="document.getElementById('userMgmtModal').remove()" style="border:none;background:#311b69;color:#fff;border-radius:10px;padding:7px 14px;font-weight:bold">بستن ✕</button>
+    </div>
+
+    <!-- فرم افزودن کاربر / فروشنده جدید -->
+    <div style="background:#fff;border:1.5px solid #d1c4e9;border-radius:14px;padding:14px;margin-bottom:14px;box-shadow:0 4px 12px rgba(49,27,105,0.06)">
+      <h3 style="margin:0 0 10px;color:#311b69;font-size:14px">➕ افزودن کاربر / پرسنل جدید</h3>
+      
+      <label style="display:block;font-size:12px;font-weight:bold;margin-bottom:4px;color:#444">نام و نام خانوادگی کارمند *</label>
+      <input id="newUserName" style="width:100%;padding:10px;border:1.5px solid #ddd;border-radius:10px;font-size:14px;margin-bottom:8px" placeholder="مثلاً: فروشنده ۶ (حسین) یا علی اکبری">
+
+      <div class="dgr">
+        <div>
+          <label style="display:block;font-size:12px;font-weight:bold;margin-bottom:4px;color:#444">نقش و سطح دسترسی</label>
+          <select id="newUserRole" style="width:100%;padding:10px;border:1.5px solid #ddd;border-radius:10px;font-size:13px;margin-bottom:8px">
+            <option value="seller">فروشنده (فقط فروش و دیدن کالاها)</option>
+            <option value="buyer">مسئول خرید (ثبت ورودی کالا و چک‌ها)</option>
+            <option value="owner">مدیر / شریک (دسترسی کامل به همه بخش‌ها)</option>
+          </select>
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;font-weight:bold;margin-bottom:4px;color:#c62828">رمز ورود ۴ رقمی *</label>
+          <input id="newUserPin" style="width:100%;padding:10px;border:1.5px solid #ddd;border-radius:10px;font-size:14px;margin-bottom:8px" placeholder="مثلاً: 1006" inputmode="numeric" oninput="this.value=window.mfEn(this.value)">
+        </div>
+      </div>
+
+      <button class="btn bs" onclick="saveNewUserAccount()">✅ ثبت و ایجاد کارمند جدید</button>
+    </div>
+
+    <!-- لیست تمام کاربران مغازه -->
+    <div>
+      <div style="font-size:13px;font-weight:bold;color:#444;margin-bottom:8px">📋 لیست حساب‌های فعال در مغازه:</div>
+      ${userRowsHtml}
+    </div>
+  `;
+  document.body.appendChild(modal);
+}
+
+// ==========================================
+// افزودن کاربر جدید به سیستم و سرور
+// ==========================================
+window.saveNewUserAccount = async function(){
+  var nameInp = document.getElementById('newUserName');
+  var roleInp = document.getElementById('newUserRole');
+  var pinInp = document.getElementById('newUserPin');
+
+  var name = nameInp ? nameInp.value.trim() : '';
+  var role = roleInp ? roleInp.value : 'seller';
+  var pin = pinInp ? pinInp.value.trim() : '';
+
+  if(!name){
+    alert('نام کارمند را وارد کنید');
+    return;
+  }
+  if(!pin || pin.length < 3){
+    alert('رمز ورود حداقل باید ۳ یا ۴ رقم باشد');
+    return;
+  }
+
+  // بررسی تکراری نبودن رمز
+  var dup = S.users.find(function(x){ return x.pin === pin; });
+  if(dup){
+    if(!confirm('هشدار: رمز «' + pin + '» برای کاربر «' + dup.name + '» هم ثبت است. آیا مطمئنید؟')) return;
+  }
+
+  var uid = 'u_' + Date.now();
+  var newUserObj = {
+    id: uid,
+    name: name,
+    role: role,
+    pin: pin
+  };
+
+  S.users.push(newUserObj);
+  SD();
+
+  // ارسال به سرور Supabase
+  if(navigator.onLine){
+    try {
+      fetch(SB + '/rest/v1/f_users', {
+        method: 'POST',
+        headers: usrH(),
+        body: JSON.stringify([newUserObj])
+      }).catch(function(){});
+    } catch(e){}
+  }
+
+  // بروزرسانی منوی ورود به سیستم
+  if(typeof initLogin === 'function') initLogin();
+
+  toast('✅ کارمند جدید «' + name + '» با رمز ' + pin + ' اضافه شد');
+  renderUserManagerModal();
+};
+
+// ==========================================
+// ویرایش و اصلاح کاربر موجود
+// ==========================================
+window.openEditUserDialog = function(uid){
+  var u = S.users.find(function(x){ return x.id === uid; });
+  if(!u) return;
+
+  var newName = prompt('نام جدید برای ' + u.name + ' را وارد کنید:', u.name);
+  if(newName === null) return;
+  newName = newName.trim();
+  if(!newName) return;
+
+  var newPin = prompt('رمز ورود جدید برای ' + newName + ' را بنویسید:\n(رمز فعلی: ' + u.pin + ')', u.pin);
+  if(newPin === null) return;
+  newPin = window.mfEn(newPin).trim();
+  if(!newPin){
+    alert('رمز نمی‌تواند خالی باشد');
+    return;
+  }
+
+  u.name = newName;
+  u.pin = newPin;
+  SD();
+
+  if(navigator.onLine){
+    try {
+      fetch(SB + '/rest/v1/f_users?id=eq.' + encodeURIComponent(uid), {
+        method: 'PATCH',
+        headers: usrH(),
+        body: JSON.stringify({ name: newName, pin: newPin })
+      }).catch(function(){});
+    } catch(e){}
+  }
+
+  if(typeof initLogin === 'function') initLogin();
+  toast('✅ اطلاعات «' + newName + '» با رمز ' + newPin + ' بروزرسانی شد');
+  renderUserManagerModal();
+};
+
+// ==========================================
+// حذف کاربر / کارمند
+// ==========================================
+window.deleteUserAccount = async function(uid){
+  var u = S.users.find(function(x){ return x.id === uid; });
+  if(!u) return;
+
+  if(u.id === U.id || u.role === 'owner'){
+    alert('❌ شما نمی‌توانید حساب مالک اصلی را حذف کنید!');
+    return;
+  }
+
+  if(!confirm('آیا از حذف دسترسی کارمند «' + u.name + '» از مغازه مطمئن هستید؟')) return;
+
+  S.users = S.users.filter(function(x){ return x.id !== uid; });
+  SD();
+
+  if(navigator.onLine){
+    try {
+      fetch(SB + '/rest/v1/f_users?id=eq.' + encodeURIComponent(uid), {
+        method: 'DELETE',
+        headers: usrH()
+      }).catch(function(){});
+    } catch(e){}
+  }
+
+  if(typeof initLogin === 'function') initLogin();
+  toast('🗑️ کارمند «' + u.name + '» با موفقیت حذف شد');
+  renderUserManagerModal();
+};
+
+// ==========================================
+// تزریق دکمه تنظیمات کاربران فقط به منوی مالک
+// ==========================================
+function injectUserManagerDrawerButton(){
+  var d = document.getElementById('sideDrawer');
+  if(!d || document.getElementById('btnDrawerUserMgmt')) return;
+
+  // اگر کاربر جاری مالک نیست، دکمه اصلاً نشان داده نشود
+  if(!U || U.role !== 'owner') return;
+
+  var btn = document.createElement('button');
+  btn.id = 'btnDrawerUserMgmt';
+  btn.className = 'btn bp';
+  btn.style.background = '#4a148c'; // رنگ بنفش تیره مخصوص مدیریت کل
+  btn.innerHTML = '👥 مدیریت پرسنل و دسترسی‌ها';
+  btn.onclick = window.openUserManager;
+
+  // قرار دادن در بالای منو
+  d.insertBefore(btn, d.children[1] || null);
+}
+
+// گوش به زنگ بودن هنگام ورود مالک
+setInterval(injectUserManagerDrawerButton, 1200);
+
+})();
+</script>
 </body></html>
