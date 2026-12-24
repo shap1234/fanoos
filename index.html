@@ -3006,4 +3006,692 @@ setInterval(function(){
 
 })();
           </script>
+<style>
+  /* دکمه اختصاصی و شیک اسکن بارکد در صفحه ورودی */
+  .buy-barcode-main-btn {
+    width: 100%;
+    background: linear-gradient(135deg, #2e7d32, #1b5e20);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    padding: 13px;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    box-shadow: 0 4px 12px rgba(46, 125, 50, 0.3);
+  }
+  .buy-barcode-main-btn:active { transform: scale(0.98); }
+
+  /* پنجره‌های اسکنر و ثبت سریع کالای جدید */
+  #inboundScannerModal, #inboundNewProdModal {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: #f4f5f9;
+    z-index: 1000;
+    overflow-y: auto;
+    padding: 14px 14px 40px;
+    box-sizing: border-box;
+  }
+</style>
+
+<script src="https://unpkg.com/@zxing/browser@0.1.5/umd/zxing-browser.min.js"></script>
+<script>
+(function(){
+var SB = 'https://ztgcpqmdsymcijusgvkj.supabase.co';
+var KEY = 'sb_publishable_RDfpwxqPJzjo0GOW_EOl5g_lGHhXPr3';
+function inbH(){ return { apikey: KEY, 'Content-Type': 'application/json' }; }
+
+var _inboundZXing = null;
+
+// بستن دوربین ورودی
+window.closeInboundScanner = function(){
+  try { if(_inboundZXing && _inboundZXing.reset) _inboundZXing.reset(); } catch(e){}
+  _inboundZXing = null;
+  var v = document.getElementById('inboundScannerVideo');
+  if(v && v.srcObject){
+    v.srcObject.getTracks().forEach(function(t){ t.stop(); });
+    v.srcObject = null;
+  }
+  var m = document.getElementById('inboundScannerModal');
+  if(m) m.remove();
+};
+
+// باز کردن پنجره اسکنر در تب ورودی
+window.openInboundBarcodeScanner = function(){
+  closeInboundScanner();
+
+  var modal = document.createElement('div');
+  modal.id = 'inboundScannerModal';
+  modal.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <b style="color:#1b5e20;font-size:16px">📥 اسکن بارکد (ورود بار به مغازه)</b>
+      <button onclick="closeInboundScanner()" style="border:none;background:#311b69;color:#fff;border-radius:10px;padding:7px 14px;font-weight:bold">بستن ✕</button>
+    </div>
+
+    <!-- کادر دوربین -->
+    <div style="background:#fff;border:1px solid #eee;border-radius:14px;padding:12px;margin-bottom:12px">
+      <video id="inboundScannerVideo" style="width:100%;height:220px;background:#111;border-radius:10px;object-fit:cover" playsinline autoplay muted></video>
+      <div id="inboundScannerStatus" style="font-size:12px;color:#2e7d32;font-weight:bold;margin:8px 0;text-align:center">آماده اسکن بارکد کالای ورودی...</div>
+      <div style="display:flex;gap:8px">
+        <button class="btn bs" style="flex:1" onclick="startInboundCamera()">📷 روشن کردن دوربین</button>
+        <button class="btn bo" style="flex:1" onclick="closeInboundScanner()">انصراف</button>
+      </div>
+    </div>
+
+    <!-- کادر ورود دستی بارکد -->
+    <div style="background:#fff;border:1px solid #eee;border-radius:14px;padding:12px">
+      <div style="font-size:13px;font-weight:bold;color:#444;margin-bottom:6px">⌨️ یا کد بارکد را با دست بنویسید:</div>
+      <div style="display:flex;gap:6px">
+        <input id="manualInboundBarcode" style="flex:1;padding:10px;border:1.5px solid #ddd;border-radius:10px;font-size:14px" placeholder="کد بارکد محصول" inputmode="numeric">
+        <button class="btn bs" style="width:auto;padding:0 14px" onclick="submitManualInboundBarcode()">ثبت و بررسی</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+  startInboundCamera();
+};
+
+// استارت دوربین
+window.startInboundCamera = function(){
+  var stat = document.getElementById('inboundScannerStatus');
+  if(!window.ZXingBrowser){
+    if(stat) stat.innerHTML = '⏳ کتابخانه اسکنر در حال بارگذاری است؛ چند ثانیه بعد دوباره بزنید.';
+    return;
+  }
+  try {
+    _inboundZXing = new ZXingBrowser.BrowserMultiFormatReader();
+    if(stat) stat.innerHTML = '🟢 دوربین فعال است؛ بارکد کارتن یا بسته را بگیرید...';
+    
+    _inboundZXing.decodeFromVideoDevice(undefined, 'inboundScannerVideo', function(result, err){
+      if(result){
+        var code = result.getText();
+        processInboundBarcode(code);
+      }
+    });
+  } catch(e){
+    if(stat) stat.innerHTML = '❌ خطای دسترسی دوربین: ' + e.message;
+  }
+};
+
+// ثبت دستی بارکد
+window.submitManualInboundBarcode = function(){
+  var inp = document.getElementById('manualInboundBarcode');
+  if(!inp || !inp.value.trim()){
+    alert('کد بارکد را وارد کنید');
+    return;
+  }
+  processInboundBarcode(inp.value.trim());
+};
+
+// هسته پردازش بارکد اسکن شده در ورودی کالا
+function processInboundBarcode(code){
+  code = String(code || '').trim();
+  if(!code) return;
+
+  if(navigator.vibrate) navigator.vibrate(80);
+
+  // جستجوی کالا در مغازه
+  var prod = S.products.find(function(p){
+    return (p.barcode && String(p.barcode).trim() === code) || p.id === code;
+  });
+
+  // اگر نبود در حافظه بارکدها هم بررسی کن
+  if(!prod){
+    try {
+      var maps = ['fn_bc_master_v1', 'fn_bc_v5', 'fn_bc_v4', 'fn_bc_v3'];
+      for(var i=0; i<maps.length; i++){
+        var m = JSON.parse(localStorage.getItem(maps[i]) || '{}');
+        for(var pid in m){
+          if(String(m[pid]).trim() === code){
+            prod = S.products.find(function(x){ return x.id === pid; });
+            break;
+          }
+        }
+        if(prod) break;
+      }
+    } catch(e){}
+  }
+
+  // سناریوی ۱: کالا از قبل در مغازه موجود است
+  if(prod){
+    closeInboundScanner();
+    SW('buy');
+    setTimeout(function(){
+      var sel = document.getElementById('buyP');
+      if(sel) sel.value = prod.id;
+
+      var qInp = document.getElementById('buyQ');
+      if(qInp){
+        qInp.value = '10';
+        qInp.focus();
+        qInp.select();
+      }
+
+      var prInp = document.getElementById('buyPr');
+      if(prInp && prod.buy) prInp.value = prod.buy;
+
+      toast('✅ کالا «' + prod.name + '» پیدا شد! تعداد و قیمت ورودی را بنویسید.');
+    }, 200);
+  }
+  // سناریوی ۲: کالا کاملاً جدید است (اولین بار وارد مغازه می‌شود)
+  else {
+    closeInboundScanner();
+    openInboundNewProductRegistration(code);
+  }
+}
+
+// پنجره ثبت فوری کالای کاملاً جدید با بارکد اسکن‌شده
+function openInboundNewProductRegistration(barcode){
+  var old = document.getElementById('inboundNewProdModal');
+  if(old) old.remove();
+
+  var pModal = document.createElement('div');
+  pModal.id = 'inboundNewProdModal';
+  pModal.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <b style="color:#2e7d32;font-size:16px">✨ ثبت کالای جدید در مغازه</b>
+      <button onclick="document.getElementById('inboundNewProdModal').remove()" style="border:none;background:#311b69;color:#fff;border-radius:10px;padding:6px 14px">انصراف ✕</button>
+    </div>
+
+    <div style="background:#e8f5e9;border:1px solid #c8e6c9;padding:10px;border-radius:12px;font-size:12px;color:#1b5e20;margin-bottom:12px">
+      کالایی با بارکد <b>${barcode}</b> قبلاً در مغازه نبوده است. لطفاً مشخصات آن را وارد کنید تا هم در کالاها و هم در ورودی ثبت شود:
+    </div>
+
+    <div style="background:#fff;border:1px solid #eee;border-radius:14px;padding:14px">
+      <label style="display:block;font-size:13px;font-weight:bold;margin-bottom:4px;color:#333">نام کالا (الزامی) *</label>
+      <input id="inbNewName" style="width:100%;padding:10px;border:1.5px solid #2e7d32;border-radius:10px;font-size:14px;margin-bottom:10px" placeholder="مثلاً: دلستر لیمویی بهنوش ۱ لیتری">
+
+      <div class="dgr">
+        <div>
+          <label style="display:block;font-size:12px;font-weight:bold;margin-bottom:4px">دسته‌بندی</label>
+          <input id="inbNewCat" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:10px;font-size:13px;margin-bottom:8px" placeholder="نوشیدنی / خواربار">
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;font-weight:bold;margin-bottom:4px">واحد سنجش</label>
+          <select id="inbNewUnit" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:10px;font-size:13px;margin-bottom:8px">
+            <option value="عدد">عدد</option>
+            <option value="بسته">بسته</option>
+            <option value="کیلوگرم">کیلوگرم</option>
+            <option value="لیتر">لیتر</option>
+            <option value="کارتن">کارتن</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="dgr">
+        <div>
+          <label style="display:block;font-size:12px;font-weight:bold;margin-bottom:4px">تعداد ورودی فعلی *</label>
+          <input id="inbNewQty" type="number" value="12" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:10px;font-size:13px;margin-bottom:8px">
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;font-weight:bold;margin-bottom:4px">حداقل هشدار انبار</label>
+          <input id="inbNewMin" type="number" value="5" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:10px;font-size:13px;margin-bottom:8px">
+        </div>
+      </div>
+
+      <div class="dgr">
+        <div>
+          <label style="display:block;font-size:12px;font-weight:bold;margin-bottom:4px">قیمت خرید (تومان) *</label>
+          <input id="inbNewBuyPrice" type="number" placeholder="25000" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:10px;font-size:13px;margin-bottom:8px">
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;font-weight:bold;margin-bottom:4px">قیمت فروش به مشتری *</label>
+          <input id="inbNewSellPrice" type="number" placeholder="32000" style="width:100%;padding:9px;border:1.5px solid #2e7d32;border-radius:10px;font-size:13px;margin-bottom:8px">
+        </div>
+      </div>
+
+      <div class="dgr">
+        <div>
+          <label style="display:block;font-size:12px;font-weight:bold;margin-bottom:4px">تاریخ تولید</label>
+          <input id="inbNewProdDate" placeholder="1403/09/01" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:10px;font-size:13px;margin-bottom:8px">
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;font-weight:bold;margin-bottom:4px;color:#c62828">تاریخ انقضا</label>
+          <input id="inbNewExpDate" placeholder="1404/09/01" style="width:100%;padding:9px;border:1.5px solid #ef9a9a;border-radius:10px;font-size:13px;margin-bottom:8px">
+        </div>
+      </div>
+
+      <label style="display:block;font-size:12px;font-weight:bold;margin-bottom:4px">نام تامین‌کننده / توضیح</label>
+      <input id="inbNewNote" placeholder="مثلاً: شرکت پخش البرز" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:10px;font-size:13px;margin-bottom:12px">
+
+      <button class="btn bs" onclick="saveNewProductFromBarcode('${barcode}')">✅ ذخیره در مغازه و ثبت ورودی بار</button>
+    </div>
+  `;
+  document.body.appendChild(pModal);
+  setTimeout(function(){
+    var nm = document.getElementById('inbNewName');
+    if(nm) nm.focus();
+  }, 200);
+}
+
+// ذخیره نهایی کالای جدید وارد شده
+window.saveNewProductFromBarcode = async function(barcode){
+  var name = (document.getElementById('inbNewName').value || '').trim();
+  if(!name){ alert('نام کالا را وارد کنید'); return; }
+
+  var cat = (document.getElementById('inbNewCat').value || '').trim() || 'عمومی';
+  var unit = document.getElementById('inbNewUnit').value || 'عدد';
+  var qty = Math.max(1, Number(document.getElementById('inbNewQty').value) || 1);
+  var min = Math.max(1, Number(document.getElementById('inbNewMin').value) || 5);
+  var buyPrice = Number(document.getElementById('inbNewBuyPrice').value) || 0;
+  var sellPrice = Number(document.getElementById('inbNewSellPrice').value) || 0;
+  var prodDate = (document.getElementById('inbNewProdDate').value || '').trim();
+  var expDate = (document.getElementById('inbNewExpDate').value || '').trim();
+  var note = (document.getElementById('inbNewNote').value || '').trim();
+
+  if(!sellPrice){ alert('قیمت فروش به مشتری را وارد کنید'); return; }
+
+  var pid = 'p_' + Date.now();
+  var newProduct = {
+    id: pid,
+    name: name,
+    cat: cat,
+    unit: unit,
+    stock: qty,
+    min: min,
+    buy: buyPrice,
+    sell: sellPrice,
+    barcode: barcode,
+    exp_date: expDate
+  };
+
+  // ۱. افزودن به لیست کالاها
+  S.products.unshift(newProduct);
+
+  // ۲. افزودن به تاریخچه ورودی‌ها
+  var bid = 'b_' + Date.now();
+  S.purchases.push({
+    id: bid,
+    bn: U ? U.name : 'مسئول خرید',
+    date: new Date().toISOString(),
+    pid: pid,
+    pn: name,
+    qty: qty,
+    buy: buyPrice,
+    note: note,
+    prod_date: prodDate,
+    exp_date: expDate
+  });
+
+  SD();
+
+  // ۳. همگام‌سازی ابری با Supabase
+  if(navigator.onLine){
+    try {
+      fetch(SB + '/rest/v1/f_products', {
+        method: 'POST',
+        headers: inbH(),
+        body: JSON.stringify([{
+          id: pid,
+          name: name,
+          cat: cat,
+          unit: unit,
+          stock: qty,
+          min: min,
+          buy: buyPrice,
+          sell: sellPrice,
+          barcode: barcode,
+          exp_date: expDate
+        }])
+      }).catch(function(){});
+
+      fetch(SB + '/rest/v1/f_purchases', {
+        method: 'POST',
+        headers: inbH(),
+        body: JSON.stringify([{
+          id: bid,
+          buyer_name: U ? U.name : 'مسئول خرید',
+          product_id: pid,
+          product_name: name,
+          qty: qty,
+          buy_price: buyPrice,
+          note: note,
+          prod_date: prodDate,
+          exp_date: expDate,
+          created_at: new Date().toISOString()
+        }])
+      }).catch(function(){});
+    } catch(e){}
+  }
+
+  // بستن پنجره و رفرش
+  var pModal = document.getElementById('inboundNewProdModal');
+  if(pModal) pModal.remove();
+
+  SW('buy');
+  toast('🎉 کالای جدید «' + name + '» با ' + qty + ' ' + unit + ' موجودی در مغازه ثبت شد!');
+};
+
+// تزریق دکمه اسکن به صفحه ورودی
+function injectInboundScannerButton(){
+  var buyBoxes = document.querySelectorAll('#mainArea .box');
+  for(var i=0; i<buyBoxes.length; i++){
+    var h = buyBoxes[i].querySelector('h3');
+    if(h && h.textContent.indexOf('ورودی') >= 0){
+      if(!buyBoxes[i].querySelector('#btnInboundMainScanner')){
+        var btn = document.createElement('button');
+        btn.id = 'btnInboundMainScanner';
+        btn.className = 'buy-barcode-main-btn';
+        btn.innerHTML = '📷 اسکن بارکد (ورود کالا به مغازه)';
+        btn.onclick = window.openInboundBarcodeScanner;
+        buyBoxes[i].insertBefore(btn, buyBoxes[i].children[1] || null);
+      }
+      break;
+    }
+  }
+}
+
+// نظارت بر تب‌ها
+var _origInbSW = window.SW;
+window.SW = function(id){
+  _origInbSW(id);
+  if(id === 'buy' || id === 'purchase'){
+    setTimeout(injectInboundScannerButton, 40);
+  }
+};
+
+setInterval(function(){
+  var h = document.querySelector('#mainArea h3');
+  if(h && h.textContent.indexOf('ورودی') >= 0){
+    injectInboundScannerButton();
+  }
+}, 1000);
+
+})();
+</script>
+<script>
+(function(){
+var SB = 'https://ztgcpqmdsymcijusgvkj.supabase.co';
+var KEY = 'sb_publishable_RDfpwxqPJzjo0GOW_EOl5g_lGHhXPr3';
+function prodExpH(){ return { apikey: KEY, 'Content-Type': 'application/json' }; }
+
+// تزریق فیلدهای تاریخ تولید و انقضا به پنجره ویرایش کالا (✏️)
+function injectDatesToEditModal(pid){
+  var p = S.products.find(function(x){ return x.id === pid; });
+  if(!p) return;
+
+  var curProdDate = p.prod_date || '';
+  var curExpDate = p.exp_date || '';
+
+  // ۱. پشتیبانی از مدال پاپ‌آپ (#pmodal)
+  var modal = document.getElementById('pmodal');
+  if(modal && !modal.querySelector('#em_exp_date')){
+    var btnBox = modal.querySelector('button');
+    if(btnBox && btnBox.parentNode){
+      var dDiv = document.createElement('div');
+      dDiv.className = 'dgr';
+      dDiv.style.margin = '8px 0';
+      dDiv.innerHTML = `
+        <div>
+          <label style="display:block;font-size:12px;font-weight:bold;margin-bottom:3px;color:#444">تاریخ تولید</label>
+          <input id="em_prod_date" value="${curProdDate}" placeholder="1403/08/10" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:10px;font-size:13px" oninput="this.value=window.mfEn(this.value)">
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;font-weight:bold;margin-bottom:3px;color:#c62828">تاریخ انقضا</label>
+          <input id="em_exp_date" value="${curExpDate}" placeholder="1404/02/15" style="width:100%;padding:9px;border:1.5px solid #ef9a9a;border-radius:10px;font-size:13px" oninput="this.value=window.mfEn(this.value)">
+        </div>
+      `;
+      btnBox.parentNode.insertBefore(dDiv, btnBox);
+    }
+  }
+
+  // ۲. پشتیبانی از فرم خطی ویرایش (#editProductForm)
+  var inlineForm = document.getElementById('editProductForm');
+  if(inlineForm && !inlineForm.querySelector('#editPExpDate')){
+    var saveBtn = inlineForm.querySelector('button');
+    if(saveBtn && saveBtn.parentNode){
+      var dDiv2 = document.createElement('div');
+      dDiv2.className = 'dgr';
+      dDiv2.style.margin = '8px 0';
+      dDiv2.innerHTML = `
+        <div>
+          <label style="display:block;font-size:12px;font-weight:bold;margin-bottom:3px;color:#444">تاریخ تولید</label>
+          <input id="editPProdDate" value="${curProdDate}" placeholder="1403/08/10" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:10px;font-size:13px" oninput="this.value=window.mfEn(this.value)">
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;font-weight:bold;margin-bottom:3px;color:#c62828">تاریخ انقضا</label>
+          <input id="editPExpDate" value="${curExpDate}" placeholder="1404/02/15" style="width:100%;padding:9px;border:1.5px solid #ef9a9a;border-radius:10px;font-size:13px" oninput="this.value=window.mfEn(this.value)">
+        </div>
+      `;
+      saveBtn.parentNode.insertBefore(dDiv2, saveBtn);
+    }
+  }
+}
+
+// گوش به زنگ باز شدن پنجره ویرایش کالا
+var _masterOpenEdit = window.openEdit || window.editP;
+window.openEdit = window.editP = function(id){
+  if(typeof _masterOpenEdit === 'function') _masterOpenEdit(id);
+  setTimeout(function(){
+    injectDatesToEditModal(id);
+  }, 40);
+};
+
+var _masterStartEdit = window.startEditProduct;
+window.startEditProduct = function(id){
+  if(typeof _masterStartEdit === 'function') _masterStartEdit(id);
+  setTimeout(function(){
+    injectDatesToEditModal(id);
+  }, 40);
+};
+
+// ذخیره تاریخ تولید و انقضا هنگام ذخیره ویرایش کالا
+var _masterSaveEdit = window.saveEdit;
+window.saveEdit = async function(id){
+  var pDateInp = document.getElementById('em_prod_date');
+  var eDateInp = document.getElementById('em_exp_date');
+  var prodDate = pDateInp ? pDateInp.value.trim() : '';
+  var expDate = eDateInp ? eDateInp.value.trim() : '';
+
+  var p = S.products.find(function(x){ return x.id === id; });
+  if(p){
+    p.prod_date = prodDate;
+    p.exp_date = expDate;
+  }
+
+  if(typeof _masterSaveEdit === 'function'){
+    await _masterSaveEdit(id);
+  } else {
+    SD();
+  }
+
+  // ارسال به سرور Supabase
+  if(navigator.onLine && p){
+    fetch(SB + '/rest/v1/f_products?id=eq.' + encodeURIComponent(id), {
+      method: 'PATCH',
+      headers: prodExpH(),
+      body: JSON.stringify({ prod_date: prodDate, exp_date: expDate })
+    }).catch(function(){});
+  }
+
+  if(typeof refreshInv === 'function') refreshInv();
+  toast('✅ مشخصات و تاریخ انقضای کالا بروزرسانی شد');
+};
+
+// ذخیره در صورت استفاده از فرم دوم (#editProductForm)
+var _masterSaveEditProd = window.saveEditProduct;
+window.saveEditProduct = function(){
+  var pid = document.getElementById('editPid') ? document.getElementById('editPid').value : '';
+  var pDateInp = document.getElementById('editPProdDate');
+  var eDateInp = document.getElementById('editPExpDate');
+  var prodDate = pDateInp ? pDateInp.value.trim() : '';
+  var expDate = eDateInp ? eDateInp.value.trim() : '';
+
+  var p = S.products.find(function(x){ return x.id === pid; });
+  if(p){
+    p.prod_date = prodDate;
+    p.exp_date = expDate;
+  }
+
+  if(typeof _masterSaveEditProd === 'function') _masterSaveEditProd();
+
+  if(navigator.onLine && p){
+    fetch(SB + '/rest/v1/f_products?id=eq.' + encodeURIComponent(pid), {
+      method: 'PATCH',
+      headers: prodExpH(),
+      body: JSON.stringify({ prod_date: prodDate, exp_date: expDate })
+    }).catch(function(){});
+  }
+
+  if(typeof refreshInv === 'function') refreshInv();
+};
+
+})();
+                              </script>
+<script>
+(function(){
+var SB = 'https://ztgcpqmdsymcijusgvkj.supabase.co';
+var KEY = 'sb_publishable_RDfpwxqPJzjo0GOW_EOl5g_lGHhXPr3';
+function inbUnitH(){ return { apikey: KEY, 'Content-Type': 'application/json' }; }
+
+// فهرست کامل و جامع واحدهای سوپرمارکتی
+var ALL_UNITS = [
+  'عدد',
+  'کیلوگرم',
+  'گرم',
+  'بسته',
+  'کارتن',
+  'لیتر',
+  'متر',
+  'شانه',
+  'بطری',
+  'حلب / دبه',
+  'طاقه / رول',
+  'جعبه'
+];
+
+// ۱. تزریق فیلد انتخاب واحد درست در کنار کادر تعداد در صفحه ورودی
+function injectUnitSelectorToInbound(){
+  var qInp = document.getElementById('buyQty');
+  if(!qInp) return;
+
+  // اجازه به اعداد اعشاری و وزنی
+  qInp.type = 'text';
+  qInp.setAttribute('inputmode', 'decimal');
+
+  // اگر فیلد واحد قبلاً اضافه نشده بود
+  if(!document.getElementById('buyUnitSelect')){
+    var parentDiv = qInp.parentNode;
+    if(parentDiv){
+      var unitWrap = document.createElement('div');
+      unitWrap.id = 'buyUnitWrap';
+      unitWrap.style.marginTop = '6px';
+      unitWrap.innerHTML = `
+        <label style="display:block;font-size:12px;font-weight:bold;margin-bottom:3px;color:#2e7d32">واحد سنجش بار *</label>
+        <select id="buyUnitSelect" style="width:100%;padding:9px;border:1.5px solid #a5d6a7;border-radius:10px;font-size:13px;background:#fff;font-weight:bold;color:#1b5e20">
+          ${ALL_UNITS.map(function(u){ return '<option value="'+u+'">'+u+'</option>'; }).join('')}
+        </select>
+      `;
+      parentDiv.appendChild(unitWrap);
+    }
+  }
+
+  // تنظیم واحد بر اساس کالای انتخاب‌شده در لیست
+  syncUnitWithSelectedProduct();
+}
+
+// هماهنگ کردن واحد انتخابی با کالای انتخاب‌شده
+function syncUnitWithSelectedProduct(){
+  var pSel = document.getElementById('buyP') || document.getElementById('buyProductSelect');
+  var uSel = document.getElementById('buyUnitSelect');
+  if(!pSel || !uSel) return;
+
+  var pid = pSel.value;
+  var p = S.products.find(function(x){ return x.id === pid; });
+  if(p && p.unit){
+    uSel.value = p.unit;
+  }
+}
+
+// گوش به زنگ تغییر کالا در لیست ورودی
+function attachProductChangeListener(){
+  var pSel = document.getElementById('buyP') || document.getElementById('buyProductSelect');
+  if(pSel && !pSel.dataset.unitWatcherBound){
+    pSel.dataset.unitWatcherBound = '1';
+    pSel.addEventListener('change', syncUnitWithSelectedProduct);
+  }
+}
+
+// ۲. رهگیری ثبت ورودی و ذخیره واحد سنجش تعیین‌شده
+var _masterDoBuyUnit = window.doBuy;
+window.doBuy = function(){
+  var uSel = document.getElementById('buyUnitSelect');
+  var chosenUnit = uSel ? uSel.value : 'عدد';
+  var pSel = document.getElementById('buyP') || document.getElementById('buyProductSelect');
+  var pid = pSel ? pSel.value : '';
+
+  if(typeof _masterDoBuyUnit === 'function') _masterDoBuyUnit();
+
+  // آپدیت واحد در کالا و تاریخچه ورودی
+  var p = S.products.find(function(x){ return x.id === pid; });
+  if(p){
+    p.unit = chosenUnit;
+  }
+
+  if(S.purchases && S.purchases.length){
+    var lastBuy = S.purchases[S.purchases.length - 1];
+    lastBuy.unit = chosenUnit;
+  }
+
+  SD();
+
+  // ارسال واحد کالا به سرور ابری Supabase
+  if(navigator.onLine && p){
+    fetch(SB + '/rest/v1/f_products?id=eq.' + encodeURIComponent(p.id), {
+      method: 'PATCH',
+      headers: inbUnitH(),
+      body: JSON.stringify({ unit: chosenUnit })
+    }).catch(function(){});
+  }
+
+  // رفرش لیست تاریخچه ورودی برای نمایش واحد
+  setTimeout(renderPurchaseUnitsInHistory, 100);
+};
+
+// ۳. نمایش واحد سنجش در لیست تاریخچه ورودی‌ها (مثلاً +۱۵.۵ کیلوگرم یا +۱۰ کارتن)
+function renderPurchaseUnitsInHistory(){
+  var historyRows = document.querySelectorAll('#purchaseHistoryList .ir, #purchaseHistoryList .row');
+  historyRows.forEach(function(r){
+    var badge = r.querySelector('.bg, .badge');
+    if(!badge) return;
+    var nameEl = r.querySelector('.in, .item-name, .nm');
+    if(!nameEl) return;
+
+    var pName = nameEl.textContent.trim();
+    var p = S.products.find(function(x){ return x.name === pName; });
+    var unit = (p && p.unit) || 'عدد';
+
+    if(badge.textContent.indexOf(unit) === -1){
+      var cleanVal = badge.textContent.replace('+', '').replace('عدد', '').trim();
+      badge.textContent = '+' + cleanVal + ' ' + unit;
+    }
+  });
+}
+
+// نظارت مستمر بر باز شدن تب ورودی
+var _origUnitSW = window.SW;
+window.SW = function(id){
+  _origUnitSW(id);
+  if(id === 'buy' || id === 'purchase'){
+    setTimeout(function(){
+      injectUnitSelectorToInbound();
+      attachProductChangeListener();
+      renderPurchaseUnitsInHistory();
+    }, 50);
+  }
+};
+
+setInterval(function(){
+  if(document.getElementById('buyQty') && !document.getElementById('buyUnitSelect')){
+    injectUnitSelectorToInbound();
+    attachProductChangeListener();
+  }
+}, 1200);
+
+})();
+      </script>
 </body></html>
