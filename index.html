@@ -3694,4 +3694,432 @@ setInterval(function(){
 
 })();
       </script>
+<style>
+  /* پنجره انتخاب نوع پرداخت در فروش */
+  #nesiyeCheckoutModal, #nesiyeLedgerModal {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.6);
+    z-index: 1050;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+    box-sizing: border-box;
+  }
+
+  .nesiye-modal-card {
+    background: #fff;
+    border-radius: 16px;
+    width: 100%;
+    max-width: 400px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 16px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+  }
+
+  .nesiye-pay-btn {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+</style>
+
+<script>
+(function(){
+var SB = 'https://ztgcpqmdsymcijusgvkj.supabase.co';
+var KEY = 'sb_publishable_RDfpwxqPJzjo0GOW_EOl5g_lGHhXPr3';
+function nesH(){ return { apikey: KEY, 'Content-Type': 'application/json' }; }
+
+// کلید حافظه محلی برای نسیه‌ها
+var NK = 'fn_credits_master_v1';
+function loadCredits(){
+  try { return JSON.parse(localStorage.getItem(NK) || '[]'); } catch(e){ return []; }
+}
+function saveCredits(arr){
+  try { localStorage.setItem(NK, JSON.stringify(arr)); } catch(e){}
+}
+
+// همگام‌سازی ابری حساب‌های دفتری با Supabase
+async function syncCreditsFromCloud(){
+  if(!navigator.onLine) return;
+  try {
+    var r = await fetch(SB + '/rest/v1/f_credits?select=*&order=created_at.desc&limit=5000', { headers: nesH() });
+    if(!r.ok) return;
+    var rows = await r.json();
+    var local = loadCredits();
+    var map = {};
+    rows.forEach(function(x){ map[x.id] = x; });
+    // ادغام با ثبت‌های محلی
+    local.forEach(function(l){ if(!map[l.id]) map[l.id] = l; });
+    var merged = Object.values(map);
+    saveCredits(merged);
+  } catch(e){}
+}
+syncCreditsFromCloud();
+setInterval(syncCreditsFromCloud, 30000);
+
+// ========================================================
+// ۱. مداخله در ثبت فروش: باز کردن پنجره نقدی یا نسیه
+// ========================================================
+var _coreSubmitSale = window.submitSale;
+window.submitSale = function(){
+  if(!CT || !CT.length){
+    toast('❌ سبد فاکتور خالی است! اول کالایی را اضافه کنید.');
+    return;
+  }
+
+  var totalAmount = CT.reduce(function(a, c){ return a + (Number(c.p) * Number(c.q)); }, 0);
+
+  // بستن مدال قبلی اگر باز باشد
+  var oldM = document.getElementById('nesiyeCheckoutModal');
+  if(oldM) oldM.remove();
+
+  var modal = document.createElement('div');
+  modal.id = 'nesiyeCheckoutModal';
+  modal.innerHTML = `
+    <div class="nesiye-modal-card">
+      <div style="text-align:center;margin-bottom:12px">
+        <div style="font-size:12px;color:#666">مبلغ قابل پرداخت فاکتور:</div>
+        <div style="font-size:22px;font-weight:900;color:#311b69;margin-top:2px">${fmt(Math.round(totalAmount))} تومان</div>
+      </div>
+
+      <div style="font-size:13px;font-weight:bold;color:#333;margin-bottom:8px">این فروش چگونه تسویه می‌شود؟</div>
+      
+      <div style="display:flex;gap:8px;margin-bottom:12px">
+        <button class="nesiye-pay-btn" style="background:#e8f5e9;color:#1b5e20;border:1.5px solid #a5d6a7" onclick="completeSaleAsCash()">
+          <span style="font-size:20px">💵</span>
+          <span>فروش نقدی</span>
+          <small style="font-size:10px;font-weight:normal;opacity:0.8">دریافت کامل وجه</small>
+        </button>
+
+        <button class="nesiye-pay-btn" style="background:#fff3e0;color:#e65100;border:1.5px solid #ffcc80" onclick="showCreditFormInModal()">
+          <span style="font-size:20px">📒</span>
+          <span>فروش نسیه</span>
+          <small style="font-size:10px;font-weight:normal;opacity:0.8">حساب دفتری مشتری</small>
+        </button>
+      </div>
+
+      <!-- فرم ورود مشخصات مشتری برای نسیه -->
+      <div id="nesiyeFormFields" style="display:none;background:#fafafa;border:1px solid #eee;border-radius:12px;padding:12px;margin-bottom:12px">
+        <label style="display:block;font-size:12px;font-weight:bold;margin-bottom:4px;color:#e65100">نام و نام خانوادگی مشتری (الزامی) *</label>
+        <input id="nesCustName" style="width:100%;padding:10px;border:1.5px solid #ffb74d;border-radius:10px;font-size:14px;margin-bottom:8px" placeholder="مثلاً: آقای محمدی / همسایه طبقه ۳">
+
+        <label style="display:block;font-size:12px;font-weight:bold;margin-bottom:4px;color:#333">شماره تماس / موبایل مشتری *</label>
+        <input id="nesCustPhone" style="width:100%;padding:10px;border:1.5px solid #ddd;border-radius:10px;font-size:14px;margin-bottom:8px" placeholder="09123456789" inputmode="tel" oninput="this.value=window.mfEn(this.value)">
+
+        <label style="display:block;font-size:12px;font-weight:bold;margin-bottom:4px;color:#666">توضیح یا موعد تسویه (اختیاری)</label>
+        <input id="nesCustNote" style="width:100%;padding:8px;border:1.5px solid #ddd;border-radius:10px;font-size:13px;margin-bottom:10px" placeholder="مثلاً: تسویه آخر ماه">
+
+        <button class="btn" style="background:#e65100;color:#fff" onclick="completeSaleAsCredit(${totalAmount})">
+          ✅ تأیید و ثبت فروش نسیه
+        </button>
+      </div>
+
+      <button class="btn bo" onclick="document.getElementById('nesiyeCheckoutModal').remove()">
+        انصراف و برگشت
+      </button>
+    </div>
+  `;
+  document.body.appendChild(modal);
+};
+
+// الف) نهایی‌سازی فروش به صورت نقدی
+window.completeSaleAsCash = function(){
+  var m = document.getElementById('nesiyeCheckoutModal');
+  if(m) m.remove();
+
+  var n0 = S.sales.length;
+  _coreSubmitSale();
+
+  // ثبت نوع پرداخت در فاکتور
+  if(S.sales.length > n0){
+    var sale = S.sales[S.sales.length - 1];
+    sale.pay_type = 'نقدی';
+    sale.customer = 'مشتری نقدی';
+    SD();
+    if(navigator.onLine){
+      fetch(SB + '/rest/v1/f_sales?id=eq.' + encodeURIComponent(sale.id), {
+        method: 'PATCH', headers: nesH(), body: JSON.stringify({ pay_type: 'نقدی', customer: 'مشتری نقدی' })
+      }).catch(function(){});
+    }
+  }
+};
+
+// باز کردن فرم مشخصات برای نسیه
+window.showCreditFormInModal = function(){
+  var f = document.getElementById('nesiyeFormFields');
+  if(f){
+    f.style.display = 'block';
+    var inp = document.getElementById('nesCustName');
+    if(inp) inp.focus();
+  }
+};
+
+// ب) نهایی‌سازی فروش به صورت نسیه
+window.completeSaleAsCredit = async function(totalAmount){
+  var name = (document.getElementById('nesCustName').value || '').trim();
+  var phone = (document.getElementById('nesCustPhone').value || '').trim();
+  var note = (document.getElementById('nesCustNote').value || '').trim();
+
+  if(!name){
+    alert('لطفاً نام مشتری را وارد کنید');
+    document.getElementById('nesCustName').focus();
+    return;
+  }
+
+  var m = document.getElementById('nesiyeCheckoutModal');
+  if(m) m.remove();
+
+  var n0 = S.sales.length;
+  _coreSubmitSale();
+
+  if(S.sales.length > n0){
+    var sale = S.sales[S.sales.length - 1];
+    sale.pay_type = 'نسیه';
+    sale.customer = name;
+    sale.customer_phone = phone;
+    SD();
+
+    // ثبت در دفتر حساب نسیه
+    var creditId = 'cr_' + Date.now();
+    var creditRec = {
+      id: creditId,
+      customer: name,
+      phone: phone,
+      amount: totalAmount,
+      kind: 'طلب',
+      note: note || 'خرید نسیه فاکتور',
+      sale_id: sale.id,
+      credit_date: new Date().toISOString(),
+      created_at: new Date().toISOString()
+    };
+
+    var list = loadCredits();
+    list.unshift(creditRec);
+    saveCredits(list);
+
+    // ارسال به سرور
+    if(navigator.onLine){
+      try {
+        fetch(SB + '/rest/v1/f_sales?id=eq.' + encodeURIComponent(sale.id), {
+          method: 'PATCH', headers: nesH(), body: JSON.stringify({ pay_type: 'نسیه', customer: name, customer_phone: phone })
+        }).catch(function(){});
+
+        fetch(SB + '/rest/v1/f_credits', {
+          method: 'POST', headers: nesH(), body: JSON.stringify([creditRec])
+        }).catch(function(){});
+      } catch(e){}
+    }
+
+    toast('📒 فروش نسیه به نام «' + name + '» با موفقیت ثبت شد');
+  }
+};
+
+// ========================================================
+// ۲. ابزار منو: دفتر حساب نسیه و وصول مطالبات
+// ========================================================
+window.openNesiyeLedger = function(){
+  try {
+    var d = document.getElementById('sideDrawer'), o = document.getElementById('sideOverlay');
+    if(d) d.classList.remove('active');
+    if(o) o.classList.remove('active');
+  } catch(e){}
+
+  syncCreditsFromCloud();
+  renderNesiyeLedgerModal();
+};
+
+function calculateCustomerBalances(){
+  var records = loadCredits();
+  var custMap = {};
+
+  records.forEach(function(r){
+    var name = r.customer || 'نامشخص';
+    if(!custMap[name]){
+      custMap[name] = {
+        name: name,
+        phone: r.phone || '',
+        totalDebt: 0,
+        totalPaid: 0,
+        balance: 0,
+        records: []
+      };
+    }
+    if(r.phone && !custMap[name].phone) custMap[name].phone = r.phone;
+
+    var amt = Number(r.amount) || 0;
+    if(r.kind === 'پرداخت'){
+      custMap[name].totalPaid += amt;
+    } else {
+      custMap[name].totalDebt += amt;
+    }
+    custMap[name].records.push(r);
+  });
+
+  var list = Object.values(custMap);
+  list.forEach(function(c){
+    c.balance = c.totalDebt - c.totalPaid;
+  });
+
+  // اول بدهکاران، بعد تسویه‌شده‌ها
+  list.sort(function(a,b){ return b.balance - a.balance; });
+  return list;
+}
+
+function renderNesiyeLedgerModal(){
+  var old = document.getElementById('nesiyeLedgerModal');
+  if(old) old.remove();
+
+  var customers = calculateCustomerBalances();
+  var totalShopDebt = customers.reduce(function(a, c){ return a + Math.max(0, c.balance); }, 0);
+
+  var itemsHtml = customers.map(function(c){
+    var isSettled = c.balance <= 0;
+    var badge = isSettled 
+      ? '<span class="bg bok">✅ تسویه کامل</span>' 
+      : '<span class="bg blo">بدهکار: ' + fmt(c.balance) + ' ت</span>';
+
+    var phoneBtn = c.phone 
+      ? `<a href="tel:${c.phone}" style="background:#e3f2fd;color:#1565c0;padding:4px 8px;border-radius:6px;text-decoration:none;font-size:12px;display:inline-flex;align-items:center;gap:4px">📞 ${c.phone}</a>` 
+      : '<span style="color:#999;font-size:11px">بدون تلفن</span>';
+
+    return `
+      <div style="background:#fff;border:1px solid ${isSettled?'#e0e0e0':'#ffcc80'};border-radius:12px;padding:12px;margin-bottom:10px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <b style="font-size:15px;color:#333">${c.name}</b>
+          ${badge}
+        </div>
+        
+        <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0">
+          <div>${phoneBtn}</div>
+          <div style="font-size:11px;color:#666">کل خرید نسیه: ${fmt(c.totalDebt)} ت</div>
+        </div>
+
+        <div style="display:flex;gap:6px;margin-top:10px">
+          ${!isSettled ? `
+            <button class="btn bs" style="flex:1;padding:8px;font-size:12px" onclick="openSettlePaymentDialog('${c.name.replace(/'/g,"")}', ${c.balance}, '${c.phone}')">
+              💵 دریافت وجه / نقد شدن
+            </button>
+          ` : ''}
+          <button class="btn bo" style="flex:1;padding:8px;font-size:12px" onclick="showCustomerHistory('${c.name.replace(/'/g,"")}')">
+            📜 مشاهده فاکتورها
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('') || '<div style="text-align:center;color:#888;padding:20px">هنوز هیچ حساب نسیه‌ای ثبت نشده است.</div>';
+
+  var pan = document.createElement('div');
+  pan.id = 'nesiyeLedgerModal';
+  pan.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:#f4f5f9;z-index:999;overflow-y:auto;padding:14px 14px 40px';
+  pan.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <b style="color:#e65100;font-size:16px">📒 دفتر نسیه و حساب‌های دفتری</b>
+      <button onclick="document.getElementById('nesiyeLedgerModal').remove()" style="border:none;background:#311b69;color:#fff;border-radius:10px;padding:6px 14px">بستن ✕</button>
+    </div>
+
+    <!-- کارت سرجمع کل مطالبات -->
+    <div style="background:linear-gradient(135deg, #e65100, #f57c00);color:#fff;border-radius:14px;padding:14px;margin-bottom:14px;box-shadow:0 4px 12px rgba(230,81,0,0.25)">
+      <div style="font-size:12px;opacity:0.9">کل طلب فروشگاه از مشتریان بدهکار:</div>
+      <div style="font-size:24px;font-weight:900;margin-top:4px">${fmt(totalShopDebt)} تومان</div>
+    </div>
+
+    <!-- لیست بدهکاران -->
+    <div>
+      <div style="font-size:13px;font-weight:bold;color:#444;margin-bottom:8px">📋 لیست مشتریان و حساب‌ها:</div>
+      ${itemsHtml}
+    </div>
+  `;
+  document.body.appendChild(pan);
+}
+
+// پنجره دریافت وجه و نقد شدن نسیه
+window.openSettlePaymentDialog = function(custName, balance, phone){
+  var amt = prompt('مبلغ دریافتی از «' + custName + '» جهت تسویه چقدر است؟\n(کل بدهی: ' + fmt(balance) + ' تومان)', balance);
+  if(amt === null) return;
+  amt = Number(window.mfEn(amt).replace(/,/g,''));
+  if(!amt || amt <= 0){
+    alert('مبلغ نامعتبر است');
+    return;
+  }
+
+  var rec = {
+    id: 'pay_' + Date.now(),
+    customer: custName,
+    phone: phone || '',
+    amount: amt,
+    kind: 'پرداخت', // نشان‌دهنده نقد شدن طلب
+    note: 'تسویه / دریافت وجه نقد',
+    sale_id: '',
+    credit_date: new Date().toISOString(),
+    created_at: new Date().toISOString()
+  };
+
+  var list = loadCredits();
+  list.unshift(rec);
+  saveCredits(list);
+
+  if(navigator.onLine){
+    try {
+      fetch(SB + '/rest/v1/f_credits', {
+        method: 'POST', headers: nesH(), body: JSON.stringify([rec])
+      }).catch(function(){});
+    } catch(e){}
+  }
+
+  toast('✅ مبلغ ' + fmt(amt) + ' تومان از «' + custName + '» وصول و از بدهی کسر شد');
+  renderNesiyeLedgerModal();
+};
+
+// نمایش جزئیات گردش حساب یک مشتری
+window.showCustomerHistory = function(custName){
+  var list = loadCredits().filter(function(x){ return x.customer === custName; });
+  var rows = list.map(function(r){
+    var isPay = r.kind === 'پرداخت';
+    return `
+      <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f0f0f0;font-size:12px">
+        <div>
+          <b>${isPay ? '💵 واریز وجه (نقد شدن)' : '🛒 خرید نسیه'}</b>
+          <div style="color:#888;font-size:10px">${jal(r.created_at || r.credit_date).display}</div>
+        </div>
+        <div style="font-weight:bold;color:${isPay?'#2e7d32':'#c62828'}">
+          ${isPay ? '-' : '+'}${fmt(r.amount)} ت
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  alert('📜 ریز حساب دفتری: ' + custName + '\n--------------------------------\n' + (list.length ? 'ثبت‌ها در دفتر موجود است.' : 'موردی یافت نشد.'));
+};
+
+// تزریق دکمه «دفتر نسیه» به منوی کشویی (☰)
+function injectNesiyeDrawerButton(){
+  var d = document.getElementById('sideDrawer');
+  if(!d || document.getElementById('btnDrawerNesiyeLedger')) return;
+
+  var btn = document.createElement('button');
+  btn.id = 'btnDrawerNesiyeLedger';
+  btn.className = 'btn bp';
+  btn.style.background = '#e65100';
+  btn.innerHTML = '📒 دفتر نسیه و حساب‌های دفتری';
+  btn.onclick = window.openNesiyeLedger;
+
+  // قرار دادن در جای مناسب منو
+  d.insertBefore(btn, d.children[1] || null);
+}
+
+// نظارت بر لود شدن منو
+setInterval(injectNesiyeDrawerButton, 1500);
+
+})();
+</script>
 </body></html>
