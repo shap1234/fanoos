@@ -2542,4 +2542,468 @@ window.SW = function(id){
 setInterval(monitorUnits, 1500);
 })();
   </script>
+<style>
+  /* رفع قطعی مشکل حرکت بالا و پایین منوی ابزار */
+  #sideDrawer {
+    height: 100vh !important;
+    height: 100dvh !important;
+    max-height: 100vh !important;
+    max-height: 100dvh !important;
+    overflow-y: scroll !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch !important;
+    touch-action: pan-y !important;
+    box-sizing: border-box !important;
+    padding-bottom: 100px !important; /* فاصله کافی از پایین تا دکمه‌های آخر زیر نوار گوشی پنهان نشوند */
+  }
+
+  /* جلوگیری از له شدن یا به هم چسبیدن دکمه‌های داخل منو */
+  #sideDrawer > * {
+    flex-shrink: 0 !important;
+  }
+</style>
+
+<script>
+(function(){
+  // آزاد کردن حرکت لمسی منو در موبایل
+  var drawer = document.getElementById('sideDrawer');
+  if(drawer){
+    drawer.addEventListener('touchmove', function(e){
+      e.stopPropagation();
+    }, { passive: true });
+  }
+})();
+</script>
+<style>
+  .badge-exp-danger { background: #ffebee; color: #c62828; border: 1px solid #ef9a9a; font-weight: bold; }
+  .badge-exp-warn   { background: #fff8e1; color: #f57f17; border: 1px solid #ffe082; font-weight: bold; }
+  .badge-exp-safe   { background: #e8f5e9; color: #2e7d32; font-size: 11px; }
+</style>
+
+<script>
+(function(){
+var SB = 'https://ztgcpqmdsymcijusgvkj.supabase.co';
+var KEY = 'sb_publishable_RDfpwxqPJzjo0GOW_EOl5g_lGHhXPr3';
+function expH(){ return { apikey: KEY, 'Content-Type': 'application/json' }; }
+
+// تابع تبدیل تاریخ شمسی به روز برای محاسبه فاصله زمانی
+function parseJalaliToDays(s){
+  if(!s) return NaN;
+  var a = String(s).replace(/-/g,'/').split('/');
+  var y = parseInt(a[0],10), m = parseInt(a[1],10), d = parseInt(a[2],10);
+  if(!y || !m || !d || m > 12 || d > 31) return NaN;
+  var eb = y - (y >= 0 ? 474 : 473);
+  var ey = 474 + ((eb % 2820) + 2820) % 2820;
+  return d + (m <= 7 ? (m - 1) * 31 : (m - 1) * 30 + 6) + Math.floor((ey * 682 - 110) / 2816) + (ey - 1) * 365 + Math.floor(eb / 2820) * 1029983 + 1948319.5;
+}
+
+function getTodayJalaliDays(){
+  return parseJalaliToDays(jal(new Date().toISOString()).full);
+}
+
+// بررسی وضعیت تاریخ انقضا (چند روز مانده؟)
+window.checkExpiryStatus = function(expDateStr){
+  if(!expDateStr) return null;
+  var expD = parseJalaliToDays(expDateStr);
+  if(isNaN(expD)) return null;
+  var diff = Math.round(expD - getTodayJalaliDays());
+  if(diff < 0){
+    return { status: 'danger', text: '⛔ فاسد شده (' + Math.abs(diff) + ' روز گذشته)' };
+  } else if(diff <= 30){
+    return { status: 'warn', text: '⚠️ ' + diff + ' روز تا انقضا' };
+  } else {
+    return { status: 'safe', text: 'انقضا: ' + expDateStr };
+  }
+};
+
+// ۱. تزریق کادرهای تاریخ تولید و انقضا به فرم ورودی جدید
+function injectExpiryInputsToBuyForm(){
+  var buyBox = document.getElementById('buyExBox');
+  if(!buyBox || buyBox.querySelector('#buyExpDate')) return;
+
+  var noteInp = buyBox.querySelector('#buyNote');
+  if(noteInp && noteInp.parentNode){
+    var div = document.createElement('div');
+    div.className = 'dgr';
+    div.style.marginBottom = '6px';
+    div.innerHTML = `
+      <div>
+        <label style="display:block;font-size:12px;font-weight:bold;margin-bottom:3px;color:#444">تاریخ تولید</label>
+        <input id="buyProdDate" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:10px;font-size:13px" placeholder="1403/08/10" oninput="this.value=window.mfEn(this.value)">
+      </div>
+      <div>
+        <label style="display:block;font-size:12px;font-weight:bold;margin-bottom:3px;color:#c62828">تاریخ انقضا *</label>
+        <input id="buyExpDate" style="width:100%;padding:9px;border:1.5px solid #ef9a9a;border-radius:10px;font-size:13px" placeholder="1404/02/15" oninput="this.value=window.mfEn(this.value)">
+      </div>
+    `;
+    noteInp.parentNode.insertBefore(div, noteInp);
+  }
+
+  // همچنین تزریق به فرم کالای کاملاً جدید در خرید
+  var nbBox = document.getElementById('nbForm') || document.getElementById('newBuyProductBox');
+  if(nbBox && !nbBox.querySelector('#nbExpDate')){
+    var nbNote = nbBox.querySelector('#nbNote');
+    if(nbNote && nbNote.parentNode){
+      var div2 = document.createElement('div');
+      div2.className = 'dgr';
+      div2.style.marginBottom = '6px';
+      div2.innerHTML = `
+        <div>
+          <label style="display:block;font-size:12px;font-weight:bold;margin-bottom:3px">تاریخ تولید</label>
+          <input id="nbProdDate" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:10px;font-size:13px" placeholder="1403/08/10" oninput="this.value=window.mfEn(this.value)">
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;font-weight:bold;margin-bottom:3px;color:#c62828">تاریخ انقضا</label>
+          <input id="nbExpDate" style="width:100%;padding:9px;border:1.5px solid #ef9a9a;border-radius:10px;font-size:13px" placeholder="1404/02/15" oninput="this.value=window.mfEn(this.value)">
+        </div>
+      `;
+      nbNote.parentNode.insertBefore(div2, nbNote);
+    }
+  }
+}
+
+// ۲. ذخیره تاریخ تولید و انقضا هنگام ثبت ورودی
+var _origDoBuy = window.doBuy;
+window.doBuy = function(){
+  var pDate = (document.getElementById('buyProdDate') ? document.getElementById('buyProdDate').value.trim() : '');
+  var eDate = (document.getElementById('buyExpDate') ? document.getElementById('buyExpDate').value.trim() : '');
+  var pid = document.getElementById('buyP') ? document.getElementById('buyP').value : '';
+
+  _origDoBuy();
+
+  // ثبت انقضا روی آخرین خرید و روی کالا
+  if(S.purchases && S.purchases.length){
+    var lastBuy = S.purchases[S.purchases.length - 1];
+    lastBuy.prod_date = pDate;
+    lastBuy.exp_date = eDate;
+  }
+  var prod = S.products.find(function(x){ return x.id === pid; });
+  if(prod && eDate){
+    prod.exp_date = eDate;
+  }
+  SD();
+
+  // ارسال به سرور
+  if(navigator.onLine && lastBuy){
+    fetch(SB + '/rest/v1/f_purchases?id=eq.' + encodeURIComponent(lastBuy.id), {
+      method: 'PATCH', headers: expH(), body: JSON.stringify({ prod_date: pDate, exp_date: eDate })
+    }).catch(function(){});
+    if(prod && eDate){
+      fetch(SB + '/rest/v1/f_products?id=eq.' + encodeURIComponent(prod.id), {
+        method: 'PATCH', headers: expH(), body: JSON.stringify({ exp_date: eDate })
+      }).catch(function(){});
+    }
+  }
+};
+
+// ثبت کالای کاملاً جدید با تاریخ انقضا
+var _origSaveNewBuy = window.saveNewBuy;
+window.saveNewBuy = function(){
+  var pDate = (document.getElementById('nbProdDate') ? document.getElementById('nbProdDate').value.trim() : '');
+  var eDate = (document.getElementById('nbExpDate') ? document.getElementById('nbExpDate').value.trim() : '');
+
+  _origSaveNewBuy();
+
+  if(S.purchases && S.purchases.length){
+    var lastBuy = S.purchases[S.purchases.length - 1];
+    lastBuy.prod_date = pDate;
+    lastBuy.exp_date = eDate;
+  }
+  if(S.products && S.products[0] && eDate){
+    S.products[0].exp_date = eDate;
+  }
+  SD();
+
+  if(navigator.onLine && lastBuy){
+    fetch(SB + '/rest/v1/f_purchases?id=eq.' + encodeURIComponent(lastBuy.id), {
+      method: 'PATCH', headers: expH(), body: JSON.stringify({ prod_date: pDate, exp_date: eDate })
+    }).catch(function(){});
+    if(S.products[0] && eDate){
+      fetch(SB + '/rest/v1/f_products?id=eq.' + encodeURIComponent(S.products[0].id), {
+        method: 'PATCH', headers: expH(), body: JSON.stringify({ exp_date: eDate })
+      }).catch(function(){});
+    }
+  }
+};
+
+// ۳. نمایش برچسب انقضا در لیست موجودی کالاها
+var _origRenderInvExp = window.refreshInv || window.renderInventory;
+window.refreshInv = window.renderInventory = function(){
+  _origRenderInvExp();
+  var rows = document.querySelectorAll('#invList .row, #inventoryList .item-row');
+  rows.forEach(function(r){
+    var nm = r.querySelector('.nm, .item-name');
+    if(!nm) return;
+    var p = S.products.find(function(x){ return x.name === nm.textContent.trim(); });
+    if(p && p.exp_date){
+      var info = checkExpiryStatus(p.exp_date);
+      if(info && !r.querySelector('.exp-pill')){
+        var sp = document.createElement('span');
+        sp.className = 'exp-pill bg ' + (info.status === 'danger' ? 'badge-exp-danger' : info.status === 'warn' ? 'badge-exp-warn' : 'badge-exp-safe');
+        sp.style.marginRight = '6px';
+        sp.textContent = info.text;
+        var meta = r.querySelector('.mt, .item-meta');
+        if(meta) meta.appendChild(sp);
+      }
+    }
+  });
+};
+
+// مراقبت و اعمال فرم
+var _expSW = window.SW;
+window.SW = function(id){
+  _expSW(id);
+  if(id === 'buy') setTimeout(injectExpiryInputsToBuyForm, 60);
+};
+
+setInterval(function(){
+  if(document.getElementById('buyExBox')) injectExpiryInputsToBuyForm();
+}, 1500);
+
+})();
+</script>
+<style>
+  /* دکمه اختصاصی و درخشان اسکن بارکد در صفحه فروش */
+  .sale-barcode-main-btn {
+    width: 100%;
+    background: linear-gradient(135deg, #00897b, #004d40);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    padding: 13px;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    box-shadow: 0 4px 12px rgba(0, 137, 123, 0.3);
+  }
+  .sale-barcode-main-btn:active { transform: scale(0.98); }
+
+  /* پنجره اسکنر مخصوص فروش */
+  #saleScannerModal {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: #f4f5f9;
+    z-index: 1000;
+    overflow-y: auto;
+    padding: 14px 14px 40px;
+    box-sizing: border-box;
+  }
+</style>
+
+<script src="https://unpkg.com/@zxing/browser@0.1.5/umd/zxing-browser.min.js"></script>
+<script>
+(function(){
+var _saleZXingReader = null;
+var _lastScannedCode = null;
+var _lastScannedTime = 0;
+
+// جستجوی کالا بر اساس بارکد در تمام انبار
+function findProductByAnyBarcode(code){
+  code = String(code || '').trim();
+  if(!code) return null;
+  
+  // ۱. جستجو در ویژگی مستقیم کالا
+  var prod = S.products.find(function(p){
+    return (p.barcode && String(p.barcode).trim() === code) || p.id === code;
+  });
+  if(prod) return prod;
+
+  // ۲. جستجو در حافظه ذخیره‌شده بارکدها
+  try {
+    var maps = ['fn_bc_master_v1', 'fn_bc_v5', 'fn_bc_v4', 'fn_bc_v3'];
+    for(var i=0; i<maps.length; i++){
+      var m = JSON.parse(localStorage.getItem(maps[i]) || '{}');
+      for(var pid in m){
+        if(String(m[pid]).trim() === code){
+          return S.products.find(function(x){ return x.id === pid; });
+        }
+      }
+    }
+  } catch(e){}
+
+  return null;
+}
+
+// بستن و خاموش کردن دوربین فروش
+window.closeSaleScanner = function(){
+  try { if(_saleZXingReader && _saleZXingReader.reset) _saleZXingReader.reset(); } catch(e){}
+  _saleZXingReader = null;
+  var v = document.getElementById('saleScannerVideo');
+  if(v && v.srcObject){
+    v.srcObject.getTracks().forEach(function(t){ t.stop(); });
+    v.srcObject = null;
+  }
+  var m = document.getElementById('saleScannerModal');
+  if(m) m.remove();
+  if(typeof refreshCart === 'function') refreshCart();
+};
+
+// باز کردن پنجره اسکنر فروش
+window.openSaleBarcodeScanner = function(){
+  closeSaleScanner();
+
+  var modal = document.createElement('div');
+  modal.id = 'saleScannerModal';
+  modal.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <b style="color:#004d40;font-size:16px">📷 اسکن بارکد (صندوق فروش)</b>
+      <button onclick="closeSaleScanner()" style="border:none;background:#311b69;color:#fff;border-radius:10px;padding:7px 14px;font-weight:bold">بستن و فاکتور ✕</button>
+    </div>
+
+    <!-- کادر دوربین -->
+    <div style="background:#fff;border:1px solid #eee;border-radius:14px;padding:12px;margin-bottom:12px">
+      <video id="saleScannerVideo" style="width:100%;height:220px;background:#111;border-radius:10px;object-fit:cover" playsinline autoplay muted></video>
+      <div id="saleScannerStatus" style="font-size:12px;color:#2e7d32;font-weight:bold;margin:8px 0;text-align:center">آماده اسکن بارکد کالا...</div>
+      <div style="display:flex;gap:8px">
+        <button class="btn bs" style="flex:1" onclick="startSaleCamera()">📷 روشن کردن دوربین</button>
+        <button class="btn bo" style="flex:1" onclick="closeSaleScanner()">اتمام اسکن</button>
+      </div>
+    </div>
+
+    <!-- آخرین کالای ثبت‌شده -->
+    <div id="lastScannedBox" style="background:#e8f5e9;border:1.5px solid #a5d6a7;border-radius:12px;padding:12px;margin-bottom:12px;display:none">
+      <div style="font-size:11px;color:#2e7d32;font-weight:bold">آخرین کالای اضافه شده به فاکتور:</div>
+      <div id="lastScannedName" style="font-size:15px;font-weight:800;color:#1b5e20;margin-top:4px"></div>
+    </div>
+
+    <!-- کادر ورود دستی برای بارکدهای مخدوش -->
+    <div style="background:#fff;border:1px solid #eee;border-radius:14px;padding:12px">
+      <div style="font-size:13px;font-weight:bold;color:#444;margin-bottom:6px">⌨️ بارکد خوان دستی یا مخدوش:</div>
+      <div style="display:flex;gap:6px">
+        <input id="manualSaleBarcode" style="flex:1;padding:10px;border:1.5px solid #ddd;border-radius:10px;font-size:14px" placeholder="کد بارکد محصول" inputmode="numeric">
+        <button class="btn bp" style="width:auto;padding:0 14px" onclick="submitManualSaleBarcode()">ثبت</button>
+      </div>
+    </div>
+
+    <!-- دکمه بزرگ بازگشت به فاکتور -->
+    <button class="btn bp" style="margin-top:14px;background:#311b69;padding:13px" onclick="closeSaleScanner()">
+      🧾 مشاهده فاکتور و ثبت فروش
+    </button>
+  `;
+  document.body.appendChild(modal);
+  startSaleCamera();
+};
+
+// راه‌اندازی دوربین
+window.startSaleCamera = function(){
+  var stat = document.getElementById('saleScannerStatus');
+  if(!window.ZXingBrowser){
+    if(stat) stat.innerHTML = '⏳ کتابخانه در حال بارگذاری است؛ چند ثانیه بعد مجدد دکمه را بزنید.';
+    return;
+  }
+  try {
+    _saleZXingReader = new ZXingBrowser.BrowserMultiFormatReader();
+    if(stat) stat.innerHTML = '🟢 دوربین فعال است؛ بارکد کالا را مقابل کادر بگیرید...';
+    
+    _saleZXingReader.decodeFromVideoDevice(undefined, 'saleScannerVideo', function(result, err){
+      if(result){
+        var code = result.getText();
+        var now = Date.now();
+        // جلوگیری از ثبت مکرر یک کالا در کسری از ثانیه (حداقل فاصله ۱.۵ ثانیه)
+        if(code === _lastScannedCode && (now - _lastScannedTime) < 1500) {
+          return;
+        }
+        _lastScannedCode = code;
+        _lastScannedTime = now;
+        onBarcodeScannedSuccess(code);
+      }
+    });
+  } catch(e){
+    if(stat) stat.innerHTML = '❌ خطای فعال‌سازی دوربین: ' + e.message;
+  }
+};
+
+// واکنش به اسکن موفقیت‌آمیز
+function onBarcodeScannedSuccess(code){
+  var prod = findProductByAnyBarcode(code);
+  var stat = document.getElementById('saleScannerStatus');
+  
+  if(!prod){
+    if(navigator.vibrate) navigator.vibrate([100, 80, 100]); // هشدار لرزشی برای خطای کالا
+    if(stat) stat.innerHTML = '❌ کالایی با بارکد (' + code + ') در سیستم ثبت نیست!';
+    return;
+  }
+
+  // افزودن کالا به سبد خرید (CT)
+  var cartItem = CT.find(function(c){ return c.id === prod.id; });
+  if(cartItem){
+    cartItem.q = Math.round((Number(cartItem.q) + 1) * 100) / 100;
+  } else {
+    CT.push({
+      id: prod.id,
+      n: prod.name,
+      q: 1,
+      p: Number(prod.sell) || 0
+    });
+  }
+
+  // لرزش رضایت‌بخش گوشی (شبیه دستگاه‌های بارکدخوان مغازه)
+  if(navigator.vibrate) navigator.vibrate(80);
+
+  // به‌روزرسانی پنل
+  var lastBox = document.getElementById('lastScannedBox');
+  var lastName = document.getElementById('lastScannedName');
+  if(lastBox && lastName){
+    lastBox.style.display = 'block';
+    lastName.innerHTML = '✅ ' + prod.name + ' (قیمت: ' + fmt(prod.sell) + ' ت)';
+  }
+  if(stat) stat.innerHTML = '🟢 کالا ثبت شد! بارکد بعدی را بگیرید...';
+  toast('✅ ' + prod.name + ' به فاکتور اضافه شد');
+}
+
+// ثبت دستی بارکد
+window.submitManualSaleBarcode = function(){
+  var inp = document.getElementById('manualSaleBarcode');
+  if(!inp || !inp.value.trim()){
+    alert('کد بارکد را وارد کنید');
+    return;
+  }
+  onBarcodeScannedSuccess(inp.value.trim());
+  inp.value = '';
+  inp.focus();
+};
+
+// تزریق دکمه اسکن به صفحه فروش (برای همه فروشنده‌ها و کاربران)
+function injectSaleScannerButton(){
+  // بررسی اینکه در تب فروش هستیم یا نه
+  var saleBoxes = document.querySelectorAll('#mainArea .box');
+  for(var i=0; i<saleBoxes.length; i++){
+    var h = saleBoxes[i].querySelector('h3');
+    if(h && h.textContent.indexOf('ثبت فروش') >= 0){
+      if(!saleBoxes[i].querySelector('#btnSaleMainScanner')){
+        var btn = document.createElement('button');
+        btn.id = 'btnSaleMainScanner';
+        btn.className = 'sale-barcode-main-btn';
+        btn.innerHTML = '📷 اسکن بارکد کالا (فروش سریع)';
+        btn.onclick = window.openSaleBarcodeScanner;
+        saleBoxes[i].insertBefore(btn, saleBoxes[i].children[1] || null);
+      }
+      break;
+    }
+  }
+}
+
+// گوش به زنگ تعویض تب‌ها
+var _origSaleSW = window.SW;
+window.SW = function(id){
+  _origSaleSW(id);
+  if(id === 'sale'){
+    setTimeout(injectSaleScannerButton, 40);
+  }
+};
+
+// چک کردن مداوم
+setInterval(function(){
+  var saleHeader = document.querySelector('#mainArea h3');
+  if(saleHeader && saleHeader.textContent.indexOf('ثبت فروش') >= 0){
+    injectSaleScannerButton();
+  }
+}, 1000);
+
+})();
+          </script>
 </body></html>
